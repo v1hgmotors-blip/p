@@ -243,7 +243,7 @@ window._PB_NS_OK = null;         /* 격리 성공 여부(진단용): true/false/
   <meta name="apple-mobile-web-app-title" content="주차현황판">
   <meta name="application-name" content="주차현황판">
   <meta name="theme-color" content="#FEE500">
-  <link rel="manifest" id="pwaManifest" href="park.webmanifest" data-static="1">
+  <link rel="manifest" id="pwaManifest">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>🚗 주차위치 현황판</title>
 <style>
@@ -18655,7 +18655,7 @@ document.getElementById('resetConfirmOv').addEventListener('click',function(e){i
   var manifest={name:"주차현황판",short_name:"주차현황판",start_url:_startUrl,display:"fullscreen",background_color:(document.documentElement.classList.contains("pb-premium")?"#FFFFFF":"#FEE500"),theme_color:(document.documentElement.classList.contains("pb-premium")?"#1E3A8A":"#FEE500"),orientation:"any",icons:[{src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='80' fill='%23FEE500'/%3E%3Ctext x='256' y='340' text-anchor='middle' font-size='300'%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E",sizes:"512x512",type:"image/svg+xml",purpose:"any maskable"}]};
   var blob=new Blob([JSON.stringify(manifest)],{type:"application/json"});
   var el=document.getElementById("pwaManifest");
-  if(el && !el.getAttribute('data-static')) el.href=URL.createObjectURL(blob); /* ★ 호스팅본: 실제 manifest 파일 사용 */
+  if(el) el.href=URL.createObjectURL(blob);
 })();
 
 /* ════════════════════════════════════════
@@ -26826,6 +26826,7 @@ var PIN = (function(){
     key: function(d){ if(buf.length<4){ buf+=d; updateDots(); if(buf.length===4) setTimeout(submit,120); } },
     del: function(){ if(buf.length>0){ buf=buf.slice(0,-1); updateDots(); } },
     ok:  submit,
+    unlockNow: function(){ unlock(); },   /* ★(2026-11-25) 직원 로그인 성공 시 잠금 해제 */
     change: function(){ show('change_cur'); },
     isUnlocked: function(){ return _pinUnlocked; },
     isDisabled: isDisabled,
@@ -26940,7 +26941,104 @@ function _saveAllOnClose(){
   window.addEventListener('beforeunload', function(){ _saveAllOnClose(); });
   window.addEventListener('pagehide',     function(){ _saveAllOnClose(); });
 })();
-</script><!-- ★ 버전 표시 (하단 좌측 고정) — github.io 캐시로 옛 버전이 실행 중인지 폰 화면만으로 확인용.
+</script>
+<!-- ★(2026-11-25) 차주 로그인 (앱 실행 시 잠금화면) -->
+<style>
+#kdLoginOv{position:fixed;inset:0;z-index:100000;background:linear-gradient(160deg,#3A1D1D 0%,#5A2D00 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;box-sizing:border-box;overflow:auto;}
+#kdLoginOv.kd-hide{display:none !important;}
+#kdLoginOv .kl-title{font-size:26px;font-weight:900;color:#FEE500;}
+#kdLoginOv .kl-sub{font-size:13px;color:rgba(255,255,255,.65);text-align:center;line-height:1.5;}
+#kdLoginOv .kl-box{width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;}
+#kdLoginOv label{font-size:13px;font-weight:800;color:rgba(255,255,255,.8);margin-bottom:-4px;}
+#kdLoginOv input{width:100%;box-sizing:border-box;height:54px;border-radius:12px;border:2px solid rgba(255,255,255,.25);
+  background:rgba(255,255,255,.95);color:#222;font-size:20px;font-weight:800;padding:0 14px;font-family:inherit;outline:none;}
+#kdLoginOv input:focus{border-color:#FEE500;}
+#kdLoginOv .kl-btn{height:56px;border:none;border-radius:12px;background:#FEE500;color:#3A1D1D;font-size:19px;font-weight:900;
+  cursor:pointer;font-family:inherit;margin-top:4px;touch-action:manipulation;}
+#kdLoginOv .kl-btn:active{transform:scale(.97);}
+#kdLoginOv .kl-msg{min-height:20px;font-size:14px;font-weight:800;color:#FF6B6B;text-align:center;line-height:1.4;}
+#kdLoginOv .kl-link{background:none;border:none;color:rgba(255,255,255,.55);font-size:13px;text-decoration:underline;cursor:pointer;font-family:inherit;margin-top:6px;}
+#kdLoginBack{position:fixed;top:14px;left:14px;z-index:100001;display:none;height:40px;padding:0 14px;border:none;border-radius:20px;
+  background:rgba(255,255,255,.15);color:#FEE500;font-weight:900;font-size:14px;cursor:pointer;font-family:inherit;}
+@keyframes klShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#kdLoginOv .kl-shake{animation:klShake .3s ease;}
+</style>
+<div id="kdLoginOv" class="kd-hide">
+  <div class="kl-title">🔐 직원 로그인</div>
+  <div class="kl-sub">주차현황판에 등록된 <b style="color:#FEE500">차주 이름</b>과 <b style="color:#FEE500">전화번호</b>를 입력하세요</div>
+  <form class="kl-box" id="kdLoginForm" autocomplete="off" onsubmit="return false;">
+    <label for="kdLoginName">차주 이름</label>
+    <input id="kdLoginName" type="text" placeholder="예) 김개동" maxlength="20" autocomplete="off" enterkeyhint="next">
+    <label for="kdLoginPhone">전화번호</label>
+    <input id="kdLoginPhone" type="tel" inputmode="numeric" placeholder="예) 01012345678" maxlength="13" autocomplete="off" enterkeyhint="go">
+    <div class="kl-msg" id="kdLoginMsg"></div>
+    <button type="button" class="kl-btn" id="kdLoginBtn">로그인</button>
+  </form>
+  <button type="button" class="kl-link" id="kdLoginPinBtn">관리자 비밀번호(PIN)로 열기</button>
+</div>
+<button type="button" id="kdLoginBack">← 직원 로그인</button>
+<script>
+/* ★(2026-11-25) 앱 실행 시 잠금 = 「직원 로그인」
+   · 주차현황판에 등록된 차주(기본 차주 목록 + 차주입력에 등록된 차주 + 칸에 저장된 차주)의
+     이름 + 전화번호가 맞으면 로그인 → 어느 기기에서든 같은 차주 목록으로 로그인
+   · 차주 목록이 아직 없는 새 기기 등을 위해 「관리자 비밀번호(PIN)로 열기」 그대로 유지
+   · 🔐사용중/🔓해제중 토글, 🔑비밀번호변경(관리자 PIN), 전체초기화 비밀번호·관리자 승인은 그대로 */
+(function(){
+  var ov=document.getElementById('kdLoginOv'), back=document.getElementById('kdLoginBack');
+  var nm=document.getElementById('kdLoginName'), ph=document.getElementById('kdLoginPhone'), msg=document.getElementById('kdLoginMsg');
+  var LAST='pb_login_last_name';
+  function nn(s){ return String(s||'').replace(/\s/g,''); }
+  function dg(s){ return String(s||'').replace(/[^0-9]/g,''); }
+  function pinOv(){ return document.getElementById('pinLockOv'); }
+  function pinShowing(){ var p=pinOv(); if(!p) return false; var cs=getComputedStyle(p); return cs.display!=='none' && !p.classList.contains('pin-hidden'); }
+  function people(){
+    var out=[];
+    function add(n,p){ n=nn(n); p=dg(p); if(n && p.length>=10) out.push({n:n,p:p}); }
+    function fromList(l){ (l||[]).forEach(function(e){ try{ add(_ownerEntryName(e), _ownerEntryPhone(e)); }catch(x){} }); }
+    try{ fromList(typeof DEFAULT_OWNER_LIST!=='undefined'?DEFAULT_OWNER_LIST:[]); }catch(e){}
+    try{ fromList(getOwnerList()); }catch(e){}
+    try{ var bk=localStorage.getItem(_ownerBackupKey()); if(bk) fromList(JSON.parse(bk)); }catch(e){}
+    try{ var s=getSlots()||{}; Object.keys(s).forEach(function(k){ var v=s[k]; if(v && v.owner) add(v.owner, v.ownerPhone); }); }catch(e){}
+    return out;
+  }
+  function say(t,ok){ msg.style.color=ok?'#6EE87A':'#FF6B6B'; msg.textContent=t; if(!ok){ var b=document.getElementById('kdLoginForm'); b.classList.remove('kl-shake'); void b.offsetWidth; b.classList.add('kl-shake'); } }
+  function hideAll(){ ov.classList.add('kd-hide'); back.style.display='none'; }
+  function showLogin(){
+    ov.classList.remove('kd-hide'); back.style.display='none'; msg.textContent='';
+    try{ nm.value=localStorage.getItem(LAST)||''; }catch(e){}
+    ph.value='';
+    setTimeout(function(){ try{ (nm.value?ph:nm).focus(); }catch(e){} }, 250);
+  }
+  function tryLogin(){
+    var n=nn(nm.value), p=dg(ph.value);
+    if(!n){ say('차주 이름을 입력해 주세요'); nm.focus(); return; }
+    if(p.length<10){ say('전화번호를 정확히 입력해 주세요'); ph.focus(); return; }
+    var list=people();
+    if(!list.length){ say('이 기기에 등록된 차주가 아직 없습니다.\n아래 「관리자 비밀번호(PIN)로 열기」를 이용해 주세요'); return; }
+    var ok=list.some(function(x){ return x.n===n && x.p===p; });
+    if(!ok){ say('등록된 차주 이름·전화번호가 아닙니다'); ph.value=''; ph.focus(); return; }
+    try{ localStorage.setItem(LAST, nm.value.trim()); sessionStorage.setItem('pb_login_user', nm.value.trim()); }catch(e){}
+    say('✅ '+nm.value.trim()+'님 로그인되었습니다', true);
+    try{ nm.blur(); ph.blur(); }catch(e){}
+    setTimeout(function(){ hideAll(); try{ PIN.unlockNow(); }catch(e){ var p2=pinOv(); if(p2) p2.classList.add('pin-hidden'); } }, 500);
+  }
+  msg.style.whiteSpace='pre-line';
+  document.getElementById('kdLoginBtn').addEventListener('click', tryLogin);
+  nm.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); ph.focus(); } });
+  ph.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); tryLogin(); } });
+  ph.addEventListener('input', function(){ var v=dg(ph.value).slice(0,11); if(ph.value!==v) ph.value=v; });
+  document.getElementById('kdLoginPinBtn').addEventListener('click', function(){ ov.classList.add('kd-hide'); back.style.display='block'; });
+  back.addEventListener('click', showLogin);
+  /* PIN 화면이 닫히면(관리자 PIN으로 열었을 때) 「직원 로그인」 버튼도 숨김 */
+  setInterval(function(){ if(back.style.display==='block' && !pinShowing()) back.style.display='none'; }, 500);
+  window._kdLoginShow=showLogin;
+  /* 앱 시작: 잠금이 「사용중」이라 PIN 화면이 떠 있으면 → 직원 로그인 화면으로 */
+  try{ if(!(typeof PIN!=='undefined' && PIN.isDisabled()) && pinShowing()) showLogin(); }catch(e){}
+})();
+</script>
+<!-- /차주 로그인 -->
+<!-- ★ 버전 표시 (하단 좌측 고정) — github.io 캐시로 옛 버전이 실행 중인지 폰 화면만으로 확인용.
      파일을 수정해 올릴 때마다 아래 날짜·번호를 갱신하면 됩니다. -->
 <div id="pbVerBadge" style="position:fixed;left:6px;bottom:6px;z-index:99990;background:rgba(15,23,42,.72);color:#94A3B8;font-size:10px;font-weight:800;padding:3px 8px;border-radius:8px;letter-spacing:.2px;pointer-events:none;font-family:inherit;display:none;">v2026-10-06 · 한결v34 (데이터보호+스크롤유지+약도주소+키번호fix2+로컬모드fix+칸초기화fix+구조덮어쓰기fix+교환중표시+저장잠금+버전토글20초+반납sync fix)</div>
 <style>
@@ -29454,60 +29552,6 @@ html.pb-mon #pbMonExit{display:block;}
 })();
 </script>
 
-<!-- ★PWA-NAME(2026-11-14) 앱 이름(바탕화면 설치용) — 기기별 설정 -->
-<script>
-(function(){
-  var LS='kd_pwa_name';
-  function nm(){ try{ return (localStorage.getItem(LS)||'').trim(); }catch(e){ return ''; } }
-  function link(){ return document.querySelector('link[rel="manifest"]'); }
-  function apply(){
-    try{ if(new URLSearchParams(location.search).get('monitor')==='1') return; }catch(e){}   /* 약도 모니터 화면은 자기 앱 정보 사용 */
-    var el=link(); if(!el) return;
-    if(!el.getAttribute('data-static')){ if(typeof window._kdPwaApply==='function') window._kdPwaApply(); return; }
-    var base=el.getAttribute('data-src'); if(!base){ base=el.getAttribute('href'); el.setAttribute('data-src',base); }
-    var n=nm();
-    if(!n){ el.setAttribute('href',base); return; }
-    try{
-      fetch(base,{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(m){
-        var abs=function(u){ return new URL(u||'./', location.href).href; };
-        m.name=n; m.short_name=n;
-        m.start_url=abs(m.start_url); m.scope=abs(m.scope); m.id=abs(m.id);
-        (m.icons||[]).forEach(function(i){ i.src=abs(i.src); });
-        var b=new Blob([JSON.stringify(m)],{type:'application/manifest+json'});
-        el.setAttribute('href', URL.createObjectURL(b));
-      }).catch(function(){});
-    }catch(e){}
-  }
-  function defName(cb){ var el=link(); if(!el){ cb(''); return; } if(!el.getAttribute('data-static')){ cb(window._kdPwaDefName||''); return; } try{ fetch(el.getAttribute('data-src')||el.getAttribute('href')).then(function(r){return r.json();}).then(function(m){ cb(m.name||''); }).catch(function(){ cb(''); }); }catch(e){ cb(''); } }
-  window._kdPwaNameSave=function(){
-    var i=document.getElementById('kdPwaNameIn'), v=(i&&i.value||'').trim().slice(0,20);
-    try{ if(v) localStorage.setItem(LS,v); else localStorage.removeItem(LS); }catch(e){}
-    apply();
-    var m=document.getElementById('kdPwaNameMsg'); if(m){ m.textContent=v?('✅ 저장됨 — 이제 설치하면 「'+v+'」 이름으로 설치됩니다'):'✅ 기본 이름으로 되돌렸습니다'; }
-  };
-  function ui(){
-    if(!link() || document.getElementById('kdPwaNameBox')) return;
-    if(!link().getAttribute('data-static') && typeof window._kdPwaApply!=='function') return;   /* 이 기능이 없는 앱(주차현황판 단독본 등)은 표시 안 함 */
-    var box=document.createElement('div'); box.id='kdPwaNameBox';
-    box.innerHTML='<div style="font-size:13px;font-weight:900;color:#1E293B;margin-bottom:6px;">📲 앱 이름 (바탕화면 설치용 · 이 기기만)</div>'
-      +'<div style="display:flex;gap:6px;"><input id="kdPwaNameIn" type="text" maxlength="20" autocomplete="off" style="flex:1;min-width:0;padding:9px 10px;border:1.5px solid #CBD5E1;border-radius:9px;font-size:14px;font-family:inherit;">'
-      +'<button type="button" onclick="_kdPwaNameSave()" style="flex:none;padding:9px 14px;border:none;border-radius:9px;background:#1E293B;color:#fff;font-size:13px;font-weight:900;font-family:inherit;cursor:pointer;">💾 저장</button></div>'
-      +'<div id="kdPwaNameMsg" style="font-size:11px;font-weight:700;color:#15803D;margin-top:5px;min-height:14px;"></div>'
-      +'<div style="font-size:11px;color:#64748B;line-height:1.5;">이름을 저장한 뒤 설치(⬇)하면 그 이름으로 바탕화면에 생깁니다. 이미 설치된 앱은 지우고 다시 설치해야 바뀝니다. 비우고 저장하면 기본 이름.</div>';
-    box.style.cssText='background:#fff;border:1.5px solid #CBD5E1;border-radius:12px;padding:10px 12px;margin:0 0 12px;text-align:left;';
-    var sp=document.querySelector('#settingsPage .settings-wrap')||document.getElementById('settingsPage');
-    var vb=document.getElementById('viewBaseMsg'), row=vb&&vb.closest?vb.closest('.s-row'):null;
-    if(sp){ sp.insertBefore(box, sp.firstChild); }
-    else if(row&&row.parentNode){ box.style.margin='6px 0'; row.parentNode.insertBefore(box,row.nextSibling); }
-    else return;
-    var inp=document.getElementById('kdPwaNameIn'); inp.value=nm();
-    defName(function(d){ if(d) inp.placeholder='기본: '+d; });
-  }
-  apply();
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', ui); else ui();
-})();
-</script>
-<!-- /PWA-NAME -->
 <!-- ★(2026-11-16) PC 설정 한 줄 배치 -->
 <style>
 @media (min-width:1100px){
