@@ -29588,5 +29588,68 @@ html.pb-mon #pbMonExit{display:block;}
 })();
 </script>
 <!-- /저장됨 알림 보강 -->
+<!-- ★(2026-11-25) 판매완료 차량 기록(pb_sold) -->
+<script>
+/* 판매완료 차량 기록 — kd_rooms/{업체코드}/pb_sold/{뒤4자리}/{차량번호} = {car, at, owner(차주)}
+   ① 칸을 「판매완료」로 저장해 차량번호가 지워지면 → 기록 남김
+   ② 같은 차량번호가 다시 현황판에 저장되면 → 그 기록 바로 삭제 (뒤4자리 묶음만 읽음: 몇 바이트)
+   ③ 1년 지난 기록 자동 삭제 — 30일에 한 번만 전체(작은 목록)를 읽어 정리
+   키불출앱 「QR코드 보기」에서 "2026년1월10일판매완료된 차량입니다" 안내에 사용 */
+(function(){
+  var YEAR=365*24*3600*1000;
+  function dig(c){ return String(c||'').replace(/[^0-9]/g,''); }
+  function keyOf(c){ return String(c||'').replace(/[\s.#$\[\]\/]/g,''); }
+  function root(){ try{ return (typeof fbSlotsRef!=='undefined' && fbSlotsRef) ? fbSlotsRef.parent.child('pb_sold') : null; }catch(e){ return null; } }
+  function sameCar(a,b){ var da=dig(a), db=dig(b); if(da.length<4||db.length<4) return false;
+    if(da.length<=4||db.length<=4) return da.slice(-4)===db.slice(-4); return da===db; }
+  function onReReg(car){
+    var r=root(), d4=dig(car).slice(-4); if(!r||d4.length<4) return;
+    r.child(d4).once('value').then(function(s){ var v=s.val(); if(!v) return; var now=Date.now();
+      Object.keys(v).forEach(function(k){ var e=v[k]||{}; if(sameCar(e.car||k, car) || (e.at && now-e.at>YEAR)) r.child(d4).child(k).remove().catch(function(){}); });
+    }).catch(function(){});
+  }
+  function cleanup(){
+    try{
+      var r=root(); if(!r) return;
+      var LK='kd_pb_sold_clean', last=parseInt(localStorage.getItem(LK)||'0',10)||0;
+      if(Date.now()-last<30*24*3600*1000) return;
+      localStorage.setItem(LK, String(Date.now()));
+      r.once('value').then(function(s){ var v=s.val()||{}, now=Date.now(), upd={}, n=0;
+        Object.keys(v).forEach(function(b){ var g=v[b]||{};
+          if(g && typeof g==='object' && ('car' in g || 'at' in g)){ /* 예전 형식(뒤4자리 묶음 없음) → 새 형식으로 옮김 */
+            upd[b]=null; n++; var d4=dig(g.car||b).slice(-4); if(d4.length===4 && g.at && now-g.at<=YEAR){ upd[d4+'/'+keyOf(g.car||b)]=g; } return; }
+          Object.keys(g).forEach(function(k){ var e=g[k]||{}; if(!e.at || now-e.at>YEAR){ upd[b+'/'+k]=null; n++; } });
+        });
+        if(n) r.update(upd).catch(function(){});
+      }).catch(function(){});
+    }catch(e){}
+  }
+  function install(){
+    var o=window.saveSlot; if(typeof o!=='function' || o._kdSold) return;
+    var w=function(){
+      var idx=null, prev='', prevOwner='', sale=false;
+      try{ idx=activeSlot; sale=(selectedStatus==='sale'); var s0=(typeof getSlots==='function')?(getSlots()||{}):{}; prev=String((s0[idx]&&s0[idx].car)||'').trim(); prevOwner=String((s0[idx]&&s0[idx].owner)||'').trim(); }catch(e){}
+      var r=o.apply(this, arguments);
+      try{
+        if(idx!==null){
+          var s1=getSlots()||{}; var now=String((s1[idx]&&s1[idx].car)||'').trim();
+          var rt=root();
+          if(sale && prev && !now && rt){
+            var d4=dig(prev).slice(-4), k=keyOf(prev);
+            if(d4.length===4 && k) rt.child(d4).child(k).set(prevOwner?{car:prev, at:Date.now(), owner:prevOwner}:{car:prev, at:Date.now()}).catch(function(){});
+          } else if(now && !sale && keyOf(now)!==keyOf(prev)){
+            onReReg(now);
+          }
+        }
+      }catch(e){}
+      return r;
+    };
+    w._kdSold=1; window.saveSlot=w;
+  }
+  install();
+  window.addEventListener('load', function(){ install(); setTimeout(cleanup, 15000); });
+})();
+</script>
+<!-- /판매완료 차량 기록(pb_sold) -->
 </body>
 </html>
