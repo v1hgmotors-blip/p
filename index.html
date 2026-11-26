@@ -1060,6 +1060,8 @@ html.pb-logocol .header.pb-hdr1 .h-row1 .h-center-abs{left:calc(50vw - var(--pbL
 .slot-car{font-size:var(--slot-car-fs-user, var(--slot-car-fs,13px));font-weight:900;color:#1A0A00;text-align:center;line-height:1.1;padding:0 2px;margin-top:calc(var(--slot-num-sz,22px) + 2px);width:100%;white-space:nowrap;overflow:hidden;letter-spacing:.3px;flex-shrink:0;}
 .slot-car .car-d1{font-size:inherit;font-weight:inherit;color:inherit;display:inline;white-space:nowrap;}
 .slot-car .car-d2{font-size:0.75em; opacity:0.8; display:inline; margin-left:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.slot-car .car-d2.car-pre{margin-left:0; margin-right:3px;}   /* ★(2026-11-26) 앞자리를 4자리 앞에 작게 */
+.slot-car .car-d2.car-post{display:none !important;}
 .car-four-grid{display:none; flex-direction:column; align-items:center; line-height:1; margin-bottom:0px;}
 .car-four-grid span{font-size:0.95em; font-weight:900; letter-spacing:0.5px; line-height:0.95;}
 
@@ -1119,6 +1121,8 @@ html.pb-logocol .header.pb-hdr1 .h-row1 .h-center-abs{left:calc(50vw - var(--pbL
   .slot-car .car-d1{ display:inline; font-weight:900; color:#000; }
   .slot-car:has(.car-four-grid) .car-d1{ display:none; }
   .slot-car .car-d2{ display:block; font-size:9px; opacity:0.7; margin-left:0; margin-top:0; }
+  .slot-car .car-d2.car-pre{ display:none !important; }   /* 휴대폰 2줄 표시는 기존 그대로 */
+  .slot-car .car-d2.car-post{ display:block !important; }
   .car-four-grid{ display:flex; }
   .car-four-grid span{ font-size:1.05em; font-weight:900; letter-spacing:-.2px; line-height:0.95; color:#000; -webkit-text-stroke:0.3px #000; }
 }
@@ -12532,17 +12536,21 @@ function _reapplySearchHighlight(kw){
 function splitCarNum(car){
   if(!car) return {d1:'', d2:'', d3:'', d4:'', isFour:false};
   var m = car.match(/^(\d{4})(.*)$/);
+  /* ★ FIX(2026-11-26): 182하2510 처럼 앞부분이 4글자(3자리+한글)인 번호도 뒤 4자리가 크게 표시되게
+     — 예전엔 앞부분 글자수가 4라서 「182하」를 4자리로 잘못 인식했음 */
+  var _headFour = !!m;
   if(!m) m = car.match(/^(.*?)(\d{4})(.*)$/);
   
   if(m){
-    var four = (m[1].length === 4) ? m[1] : m[2];
-    var rest = (m[1].length === 4) ? m[2] : m[1] + m[3];
+    var four = _headFour ? m[1] : m[2];
+    var rest = _headFour ? m[2] : m[1] + m[3];
     return {
       d1: four,
       d2: rest,
       d3: four.substring(0,2),
       d4: four.substring(2,4),
-      isFour: true
+      isFour: true,
+      pre: (!_headFour && !!m[1])   /* ★(2026-11-26) 앞자리(182하·12가)가 4자리 앞에 있는 번호 */
     };
   }
   return {d1:car, d2:'', d3:'', d4:'', isFour:false};
@@ -12582,9 +12590,10 @@ function renderSlot(el,idx){
   } else if(d.car){
     var sp=splitCarNum(d.car);
     html+='<div class="slot-car">'
+      + (sp.pre && sp.d2 ? '<span class="car-d2 car-pre">'+esc(sp.d2)+'</span>' : '')   /* ★(2026-11-26) 앞자리 작게 → 뒤4자리 크게 */
       + '<span class="car-d1">'+esc(sp.d1)+'</span>'
       + (sp.isFour ? '<div class="car-four-grid"><span class="f-top">'+esc(sp.d3)+'</span><span class="f-btm">'+esc(sp.d4)+'</span></div>' : '')
-      + (sp.d2 ? '<span class="car-d2">'+esc(sp.d2)+'</span>' : '')
+      + (sp.d2 ? '<span class="car-d2'+(sp.pre?' car-post':'')+'">'+esc(sp.d2)+'</span>' : '')
       + '</div>';
     var _pbV = (typeof _pbIsVeh!=='function' || _pbIsVeh(d.car));   /* ★(2026-11-14) 차량번호가 아닌 칸은 상태 배지 숨김 */
     if(!_pbV){}
@@ -29695,5 +29704,127 @@ html.pb-mon #pbMonExit{display:block;}
 })();
 </script>
 <!-- /판매완료 차량 기록(pb_sold) -->
+<!-- ★(2026-11-26) 검색 같은번호 여러 대 → 선택 팝업 -->
+<style>
+#kdDupOv{position:fixed;inset:0;z-index:9500;background:rgba(10,15,30,.55);display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}
+#kdDupOv.show{display:flex;}
+#kdDupBox{background:#fff;border-radius:18px;width:100%;max-width:560px;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden;}
+#kdDupHead{padding:16px 18px 12px;border-bottom:1px solid #E5E7EB;}
+#kdDupHead .t{font-size:20px;font-weight:900;color:#1E293B;}
+#kdDupHead .s{font-size:13px;color:#64748B;margin-top:4px;font-weight:700;}
+#kdDupList{overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px;}
+.kd-dup-item{border:2px solid #E2E8F0;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px;}
+.kd-dup-item .info{flex:1;min-width:0;}
+.kd-dup-item .car{font-size:26px;font-weight:900;color:#0F172A;letter-spacing:.5px;line-height:1.15;}
+.kd-dup-item .car b{color:#DC2626;}
+.kd-dup-item .memo{font-size:14px;font-weight:700;color:#475569;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.kd-dup-item .loc{display:inline-block;margin-top:6px;font-size:13px;font-weight:900;color:#1D4ED8;background:#EFF6FF;border-radius:8px;padding:3px 8px;}
+.kd-dup-item .btns{display:flex;flex-direction:column;gap:6px;flex-shrink:0;}
+.kd-dup-item button{height:42px;min-width:104px;border:none;border-radius:10px;font-size:15px;font-weight:900;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+.kd-dup-item .go{background:#E2E8F0;color:#1E293B;}
+.kd-dup-item .key{background:#2563EB;color:#fff;}
+.kd-dup-item .wait{background:#FEF3C7;color:#92400E;cursor:default;}
+#kdDupFoot{padding:10px 12px 14px;}
+#kdDupFoot button{width:100%;height:48px;border:none;border-radius:12px;background:#334155;color:#fff;font-size:16px;font-weight:900;cursor:pointer;font-family:inherit;}
+.search-result.kd-dup-link{cursor:pointer;text-decoration:underline;}
+@keyframes kdDupFlash{0%,100%{box-shadow:0 0 0 0 rgba(37,99,235,0)}50%{box-shadow:0 0 0 6px rgba(37,99,235,.85)}}
+.slot.kd-dup-flash{animation:kdDupFlash .6s ease 4;}
+</style>
+<div id="kdDupOv" onclick="if(event.target===this)window._kdDupClose()">
+  <div id="kdDupBox">
+    <div id="kdDupHead"><div class="t" id="kdDupTitle">같은 번호 차량</div><div class="s">키불출할 차량을 선택하세요 · 「위치보기」를 누르면 그 칸으로 이동합니다</div></div>
+    <div id="kdDupList"></div>
+    <div id="kdDupFoot"><button type="button" onclick="window._kdDupClose()">닫기</button></div>
+  </div>
+</div>
+<script>
+/* ★(2026-11-26) 검색한 뒤4자리와 같은 번호 차량이 2대 이상이면(서로 다른 파트라 한 화면에 안 보일 때)
+   전체 차량번호·차주/메모·위치(파트·열)를 목록 팝업으로 보여주고 바로 「키불출」 또는 「위치보기」 선택.
+   「N칸 발견」 글자를 누르면 팝업을 다시 열 수 있음. 기존 검색·배지·키불출 동작은 그대로 사용. */
+(function(){
+  var ov=document.getElementById('kdDupOv'), list=document.getElementById('kdDupList'), lastSig='', lastHits=[], lastKw='';
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function locText(i){
+    try{
+      var p=slotToPart(i), off=PART_OFFSETS[p-1]||0;
+      var ex=document.getElementById('partExtra'+p); var nm=p+'.PART'+(ex&&ex.value.trim()?' '+ex.value.trim():'');
+      var hcs=document.querySelectorAll('.col-hc[data-part="'+p+'"]'), col='';
+      if(hcs.length){ var c=(i-off)%hcs.length; var h=hcs[c]; col=h?(h.querySelector('input')?h.querySelector('input').value:h.textContent).trim():''; }
+      return nm+(col?' · '+col:'');
+    }catch(e){ return ''; }
+  }
+  function carHtml(car, kw){
+    car=String(car||''); var d=String(kw).replace(/[^0-9]/g,'').slice(-4);
+    var k=d?car.lastIndexOf(d):-1;
+    if(k<0) return esc(car);
+    return esc(car.slice(0,k))+'<b>'+esc(d)+'</b>'+esc(car.slice(k+d.length));
+  }
+  function goSlot(i, issue){
+    close();
+    try{ expandPart(slotToPart(i)); }catch(e){}
+    setTimeout(function(){
+      var el=document.getElementById('slot_'+i); if(!el) return;
+      try{ el.scrollIntoView({behavior:'smooth',block:'center',inline:'center'}); }catch(e){ el.scrollIntoView(); }
+      el.classList.remove('kd-dup-flash'); void el.offsetWidth; el.classList.add('kd-dup-flash');
+      setTimeout(function(){ el.classList.remove('kd-dup-flash'); }, 2600);
+      if(issue){ setTimeout(function(){ try{ _doSearchIssue(i); }catch(e){} }, 450); }
+    }, 120);
+  }
+  function open(hits, kw){
+    var s=getSlots()||{}, html='';
+    hits.forEach(function(i){
+      var d=s[i]||{}; var st=(typeof _searchBadgeSlots!=='undefined')?_searchBadgeSlots[i]:'';
+      var memo=d.memo||d.owner||'';
+      var keyBtn = st==='return' ? '<button type="button" class="wait" disabled>반납확인 대기</button>'
+                 : (window.innerWidth>600 && typeof _doSearchIssue==='function' ? '<button type="button" class="key" data-i="'+i+'" data-a="key">🔑 키불출</button>' : '');
+      html+='<div class="kd-dup-item"><div class="info"><div class="car">'+carHtml(d.car,kw)+'</div>'+
+            (memo?'<div class="memo">'+esc(memo)+'</div>':'')+'<span class="loc">📍 '+esc(locText(i))+'</span></div>'+
+            '<div class="btns">'+keyBtn+'<button type="button" class="go" data-i="'+i+'" data-a="go">위치보기</button></div></div>';
+    });
+    list.innerHTML=html;
+    document.getElementById('kdDupTitle').textContent='「'+String(kw).replace(/[^0-9]/g,'').slice(-4)+'」 같은 번호 차량 '+hits.length+'대';
+    ov.classList.add('show');
+    try{ var si=document.getElementById('searchInput'); si && si.blur(); }catch(e){}
+  }
+  function close(){ ov.classList.remove('show'); }
+  window._kdDupClose=close;
+  list.addEventListener('click', function(e){
+    var b=e.target.closest && e.target.closest('button[data-i]'); if(!b) return;
+    goSlot(parseInt(b.getAttribute('data-i'),10), b.getAttribute('data-a')==='key');
+  });
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape' && ov.classList.contains('show')) close(); });
+  function carHits(kw){
+    var s=getSlots()||{}, out=[];
+    for(var i=0;i<TOTAL;i++){ var d=s[i]||{}; if(d.disabled||!d.car) continue; try{ if(match4(kw,d.car)) out.push(i); }catch(e){} }
+    return out;
+  }
+  function install(){
+    var o=window.doSearch; if(typeof o!=='function' || o._kdDup) return;
+    var w=function(){
+      var r=o.apply(this, arguments);
+      try{
+        var kw=(document.getElementById('searchInput').value||'').trim();
+        var digits=kw.replace(/[^0-9]/g,'');
+        var hits=(digits.length>=4)?carHits(kw):[];
+        lastHits=hits; lastKw=kw;
+        var res=document.getElementById('searchResult');
+        if(res) res.classList.toggle('kd-dup-link', hits.length>=2);
+        if(hits.length>=2){
+          var sig=digits.slice(-4)+'|'+hits.join(',');
+          if(sig!==lastSig){ lastSig=sig; open(hits, kw); }
+        } else { lastSig=''; }
+      }catch(e){}
+      return r;
+    };
+    w._kdDup=1; window.doSearch=w;
+    var oc=window.clearSearch;
+    if(typeof oc==='function' && !oc._kdDup){ var wc=function(){ lastSig=''; lastHits=[]; close(); try{ var r=document.getElementById('searchResult'); r && r.classList.remove('kd-dup-link'); }catch(e){} return oc.apply(this, arguments); }; wc._kdDup=1; window.clearSearch=wc; }
+    var res=document.getElementById('searchResult');
+    if(res && !res._kdDup){ res._kdDup=1; res.title='같은 번호가 여러 대면 눌러서 목록 보기'; res.addEventListener('click', function(){ if(lastHits.length>=2) open(lastHits, lastKw); }); }
+  }
+  install(); window.addEventListener('load', install);
+})();
+</script>
+<!-- /검색 같은번호 선택 팝업 -->
 </body>
 </html>
