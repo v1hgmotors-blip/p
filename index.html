@@ -27078,7 +27078,14 @@ function _saveAllOnClose(){
   setInterval(function(){ if(back.style.display==='block' && !pinShowing()) back.style.display='none'; }, 500);
   window._kdLoginShow=showLogin;
   /* 앱 시작: 잠금이 「사용중」이라 PIN 화면이 떠 있으면 → 직원 로그인 화면으로 */
+  /* ★(2026-11-28) 약도 모니터 화면(?monitor=1)은 로그인 없이 바로 열림 — 키불출 약도·QR만 보이는 화면.
+     「✕ 모니터 종료」를 누르면 현황판으로 다시 열리며 그때는 로그인 필요 */
+  var _kdIsMon=false; try{ _kdIsMon = new URLSearchParams(location.search).get('monitor')==='1'; }catch(e){}
+  if(_kdIsMon){
+    try{ if(pinShowing()){ hideAll(); try{ PIN.unlockNow(); }catch(e){ var p3=pinOv(); if(p3) p3.classList.add('pin-hidden'); } } }catch(e){}
+  } else {
   try{ if(!(typeof PIN!=='undefined' && PIN.isDisabled()) && pinShowing()) showLogin(); }catch(e){}
+  }
 })();
 </script>
 <!-- /차주 로그인 -->
