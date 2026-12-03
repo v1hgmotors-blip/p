@@ -2484,6 +2484,11 @@ function _pbSetTheme(t){
 }
 document.addEventListener('DOMContentLoaded', _pbThemeBtns);
 </script>
+<style>/* ★(2026-12-03) 시계 글꼴 Michroma — 키불출앱 시계와 같은 넓은 숫자 글꼴 */
+#realClock{font-family:'Michroma','Arial Black','Segoe UI',sans-serif !important;font-weight:700 !important;letter-spacing:1px !important;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.header.pb-hdr1 #realClock{letter-spacing:.3px !important;}
+</style>
+<script>/* ★(2026-12-03) 시계 글꼴 Michroma */(function(){try{if(document.getElementById('pbClkFont'))return;var l=document.createElement('link');l.id='pbClkFont';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Michroma&display=swap';document.head.appendChild(l);}catch(e){}})();</script>
 </head>
 <body>
 
@@ -14288,11 +14293,23 @@ function _docFlagsRef(){
 /* 플래그 변경 후 화면에 보이는 슬롯들만 다시 그려 📄 아이콘 갱신 */
 function _refreshDocIconsOnGrid(){
   if(typeof TOTAL==='undefined') return;
+  var _dChg=[];
   for(var i=0;i<TOTAL;i++){
     var el=document.getElementById('slot_'+i);
-    if(el && typeof renderSlot==='function') renderSlot(el,i);
+    if(el && typeof renderSlot==='function'){ var _dsg0=el.dataset.sig; renderSlot(el,i); if(el.dataset.sig!==_dsg0) _dChg.push(el); }   /* ★(2026-12-03) 서류아이콘 갱신 후 배지 자리 */
   }
   if(typeof reapplyBlinks==='function') reapplyBlinks();
+  /* ★(2026-12-03) 서류아이콘 갱신 후 배지 자리: 📄 아이콘 때문에 다시 그려진 칸은 상태배지가 차량번호 밑(중간)에 남아 있었다
+     → 다른 경로(refreshSlot)와 똑같이 그 칸만 배지를 아래 막대로 다시 넣는다 */
+  if(_dChg.length){
+    _dChg.forEach(function(el){
+      try{ if(typeof _fitSlotCarTexts==='function') _fitSlotCarTexts(el); }catch(e){}
+      try{ if(typeof _initBadgeSlider==='function') _initBadgeSlider(el); }catch(e){}
+    });
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      _dChg.forEach(function(el){ try{ if(el.isConnected && typeof _initBadgeSlider==='function') _initBadgeSlider(el); }catch(e){} });
+    }); });
+  }
 }
 
 function _docKeyFromCar(car){
