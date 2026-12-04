@@ -2489,6 +2489,53 @@ document.addEventListener('DOMContentLoaded', _pbThemeBtns);
 .header.pb-hdr1 #realClock{letter-spacing:.3px !important;}
 </style>
 <script>/* ★(2026-12-03) 시계 글꼴 Michroma */(function(){try{if(document.getElementById('pbClkFont'))return;var l=document.createElement('link');l.id='pbClkFont';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Michroma&display=swap';document.head.appendChild(l);}catch(e){}})();</script>
+<script>/* ★(2026-12-04) 열 삭제·추가 시 열속성 영구정리 + 기기간 열이름 일치 */
+function _pbPurgeColAttrs(p, from){
+  var upd={};
+  try{
+    var T=[['colNames',function(){return getColNames();},function(o){saveColNames(o);}],
+           ['colColors',function(){return getColOneColors();},function(o){localStorage.setItem(LS_COL_ONE_COLORS,JSON.stringify(o));}],
+           ['colGaps',function(){return getColGaps();},function(o){localStorage.setItem(LS_COL_GAPS,JSON.stringify(o));}]];
+    T.forEach(function(t){
+      var o=t[1]()||{}, ch=false;
+      Object.keys(o).forEach(function(k){ var m=k.match(/^p(\d+)c(\d+)$/); if(m && +m[1]===+p && +m[2]>=+from){ delete o[k]; upd[t[0]+'/'+k]=null; ch=true; } });
+      if(ch) t[2](o);
+    });
+  }catch(e){}
+  /* 열이름은 끝열 삭제에서 전체 객체로 따로 보내므로 표시만 */
+  Object.keys(upd).forEach(function(k){ if(k.indexOf('colNames/')===0){ upd._names=1; } });
+  return upd;
+}
+/* 같은 전송 안에 「colNames 전체」와 「colNames/p1c3」가 함께 있으면 Firebase가 거부한다
+   → 전체 값을 이 기기의 현재 값으로 바꾸고 개별 경로는 뺀다 (로컬 값에 모든 변경이 이미 반영돼 있음) */
+function _pbNormSetUpd(o){
+  try{
+    if(!o || typeof o!=='object') return o;
+    var G={colNames:function(){return getColNames();},colColors:function(){return getColOneColors();},colGaps:function(){return getColGaps();}};
+    Object.keys(G).forEach(function(top){
+      if(!Object.prototype.hasOwnProperty.call(o,top)) return;
+      var has=false; Object.keys(o).forEach(function(k){ if(k.indexOf(top+'/')===0){ has=true; } });
+      if(!has) return;
+      var n={}; Object.keys(o).forEach(function(k){ if(k.indexOf(top+'/')!==0) n[k]=o[k]; });
+      var cur=G[top]()||{}; n[top]=Object.keys(cur).length?cur:null;
+      o=n;
+    });
+  }catch(e){}
+  return o;
+}
+/* 이 기기에서 아직 서버로 못 보낸 같은 종류 설정이 없을 때만 서버 값을 그대로 따른다 */
+function _pbSetMirrorOk(key){
+  try{
+    if(typeof _kdPreConn!=='undefined' && _kdPreConn) return false;          /* 처음 연결 — 기존 병합 선택 흐름 유지 */
+    if(typeof _localColEditTs!=='undefined' && Date.now()-_localColEditTs<1500) return false;
+    var p=(typeof _loadPendingSettings==='function' ? _loadPendingSettings() : null)||{};
+    for(var k in p){ if(k===key || k.indexOf(key+'/')===0) return false; }
+    var q=(typeof _fbSettingsRetryQueue!=='undefined' && _fbSettingsRetryQueue) || [];
+    for(var i=0;i<q.length;i++){ var u=(q[i]&&q[i].upd)||{}; for(var k2 in u){ if(k2===key || k2.indexOf(key+'/')===0) return false; } }
+    return true;
+  }catch(e){ return false; }
+}
+</script>
 </head>
 <body>
 
@@ -3904,7 +3951,7 @@ function _fbSettingsRetryFlush(){
   if(!Object.keys(pending).length) return;
   _settingsFlushInProgress = true;
   _clearPendingSettings();               /* ★ 낙관적 선-제거: 다른 트리거가 같은 설정을 또 안 보내게 */
-  fbSettingsRef.update(pending)
+  fbSettingsRef.update(_pbNormSetUpd(pending))
     .then(function(){
       console.log('[설정sync] 미전송 설정 Firebase 전송 완료:', Object.keys(pending));
       _settingsFlushInProgress = false;
@@ -6097,7 +6144,8 @@ function _colPull(part, col){
   for(var r2=1;r2<=rows;r2++){
     var oid=_coordId(part,cols,r2);
     delete data[oid];
-    upd[oid]=_emptySlotObj();
+    upd[oid]=null;   /* ★(2026-12-04) 열 삭제·추가 시 열속성 영구정리 + 기기간 열이름 일치: 빈 칸으로 남기지 않고 서버에서도 완전 삭제 */
+    if(window._fbPrevSlotCache) delete window._fbPrevSlotCache[oid];
   }
   _saveData(data);
   /* ★ 열 이름도 데이터와 같은 규칙으로 왼쪽 당김, 사라지는 마지막 열 이름 삭제 */
@@ -9560,6 +9608,8 @@ function addPartCol(pNum){
   }
   ids[pNum] = newIds;
   _saveIds(ids);
+  /* ★(2026-12-04) 열 삭제·추가 시 열속성 영구정리 + 기기간 열이름 일치: 새로 생긴 열에 예전 열의 이름·색상·띄우기가 남아 있으면 지우고 시작 */
+  try{ var _paU=_pbPurgeColAttrs(pNum,newC); delete _paU._names; if(Object.keys(_paU).length && typeof pushSettings==='function') pushSettings(_paU); }catch(e){}
 
   PART_COL_COUNTS[pNum-1]=newC; PART_ROW_COUNTS[pNum-1]=rows;
   localStorage.setItem(LS_PART_COLS+'_'+pNum, newC);
@@ -9642,6 +9692,9 @@ function _doRemovePartCol(pNum){
   ids[pNum]=newIds;
   _saveIds(ids); _saveData(data);
 
+  /* ★(2026-12-04) 열 삭제·추가 시 열속성 영구정리 + 기기간 열이름 일치: 삭제되는 열(과 그 뒤에 남아 있던 옛 열)의 이름·색상·띄우기도 로컬+서버에서 함께 지운다
+     (전에는 이름만 지워서, 다시 열을 추가하면 옛 빨간 색·세로 띄우기가 되살아났다) */
+  try{ var _pgU=_pbPurgeColAttrs(pNum,cur); delete _pgU._names; Object.keys(_pgU).forEach(function(k){ if(k.indexOf('colNames/')===0) delete _pgU[k]; }); if(Object.keys(_pgU).length && typeof pushSettings==='function') pushSettings(_pgU); }catch(e){}
   /* ② 열 수 / 열이름 로컬 업데이트 */
   var _cn=getColNames();
   delete _cn['p'+pNum+'c'+cur];
@@ -16590,7 +16643,7 @@ function pushSettings(obj){
     console.log('[설정] Firebase 미연결 — 로컬 임시 보관:', Object.keys(obj));
     return;
   }
-  fbSettingsRef.update(obj)
+  fbSettingsRef.update(_pbNormSetUpd(obj))
     .then(function(){
       var _pend2 = _loadPendingSettings();
       if(_pend2){
@@ -16753,7 +16806,7 @@ function applyRemoteSettings(data){
     try{
       var _localNames = getColNames(); /* 현재 로컬 열 이름 */
       var _remoteNames = data.colNames;
-      var _merged = Object.assign({}, _localNames); /* 로컬 기반 */
+      var _merged = _pbSetMirrorOk('colNames') ? {} : Object.assign({}, _localNames); /* 로컬 기반 — ★(2026-12-04) 열 삭제·추가 시 열속성 영구정리 + 기기간 열이름 일치: 보낼 것이 없으면 서버 기준(지워진 이름이 기기마다 남지 않게) */
       /* 원격 값으로 업데이트 (빈 문자열이면 로컬 유지) */
       Object.keys(_remoteNames).forEach(function(k){
         if(_remoteNames[k] !== undefined && _remoteNames[k] !== null){
@@ -16772,7 +16825,7 @@ function applyRemoteSettings(data){
   /* ★ 특정 열 색상 (colColors) — 모든 기기 동기화 */
   if(data.colColors){
     try{
-      var _lc=getColOneColors();
+      var _lc=_pbSetMirrorOk('colColors') ? {} : getColOneColors();   /* ★(2026-12-04) 열 삭제·추가 시 열속성 영구정리 + 기기간 열이름 일치 */
       var _rc=data.colColors;
       Object.keys(_rc).forEach(function(k){
         if(_rc[k]===null || _rc[k]===undefined || _rc[k]===''){ delete _lc[k]; }
@@ -16785,7 +16838,7 @@ function applyRemoteSettings(data){
   /* ★ 열 띄우기(간격) — 모든 기기 동기화 */
   if(data.colGaps){
     try{
-      var _lg=getColGaps();
+      var _lg=_pbSetMirrorOk('colGaps') ? {} : getColGaps();   /* ★(2026-12-04) 열 삭제·추가 시 열속성 영구정리 + 기기간 열이름 일치 */
       var _rg=data.colGaps;
       Object.keys(_rg).forEach(function(k){
         if(_rg[k]===null || _rg[k]===undefined || _rg[k]===''){ delete _lg[k]; }
