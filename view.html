@@ -559,6 +559,29 @@ function sharePage(){
   }
   function _hidePreVeil(){ try{ var v=document.getElementById('preVeil'); if(v) v.remove(); }catch(e){} }
   function _last4Digits(v){ var d=String(v||'').replace(/[^0-9]/g,''); return d.length>=4 ? d.slice(-4) : ''; }
+  function _kdSvTok(code,eid,ph4){ var s='kdsv|'+code+'|'+eid+'|'+ph4, h=2166136261; for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36); }
+  function _kdStaffOpenMap(){
+    if(window._kdSvOpened) return; window._kdSvOpened=true;
+    var n=0;
+    (function tick(){
+      n++;
+      try{
+        var am=document.getElementById('autoMapBox');
+        if(am && am.innerHTML && am.style.display!=='none'){
+          try{ expandParkLoc(); }catch(e){}
+          setTimeout(function(){ try{ zoomAutoMap(); }catch(e){} }, 450);
+          return;
+        }
+        var mi=document.getElementById('mapImg');
+        if(n>=20 && mi && mi.getAttribute('src')){
+          try{ expandParkLoc(); }catch(e){}
+          setTimeout(function(){ try{ zoomMap(); }catch(e){} }, 450);
+          return;
+        }
+      }catch(e){}
+      if(n<60) setTimeout(tick, 300);
+    })();
+  }
   function _checkAuthThenLog(carNo){
     try{
       _dbgScan('URL파라미터: '+String(location.search||'(없음)').slice(0,90));
@@ -578,6 +601,11 @@ function sharePage(){
           if(!eid && r[2].eid) eid = String(r[2].eid);   /* ★ 차량번호로 찾은 불출건 ID 사용 */
         }
         var sKey = 'view_auth_' + (eid || ('car'+c4));
+        /* ★(2026-12-05) 직원용 주차위치 바로보기(sv): 텔레그램·ntfy 「주차위치 공유하기」로 연 직원 → 확인값이 맞으면 잠금 없이 약도를 바로 크게 (딜러 열람 기록은 남기지 않음) */
+        if(qs('sv')==='1'){
+          var _svNeed = (need && ph4 && String(ph4).length===4);
+          if(!_svNeed || (qs('st') && qs('st')===_kdSvTok(code, eid, String(ph4)))){ _authUnlocked=true; _hidePreVeil(); _kdStaffOpenMap(); return; }
+        }
         _dbgScan('eid='+(eid||'없음')+' / 설정='+r[0]+' / ph4='+(ph4?'있음':'없음'));
         if(sessionStorage.getItem(sKey)==='1'){ _authUnlocked=true; _hidePreVeil(); _dbgScan('인증생략: 이미 인증된 기기'); _logScan(carNo); return; }
         if(need && ph4 && String(ph4).length===4){ _showAuthLock(String(ph4)); _hidePreVeil(); }
