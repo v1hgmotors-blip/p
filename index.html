@@ -2536,6 +2536,11 @@ function _pbSetMirrorOk(key){
   }catch(e){ return false; }
 }
 </script>
+<style>/* ★(2026-12-06) 모니터 주소로 차량 약도 바로 표시(?monitor=1&car=): 휴대폰으로 차량 지정 주소를 열면 딜러용 QR은 숨기고 약도만 크게 */
+html.pb-mon-car #pbMonQr{display:none !important;}
+html.pb-mon-car #pbMonBar{grid-template-columns:1fr auto !important;}
+html.pb-mon-car #pbMonHead{justify-self:start;text-align:left;}
+</style>
 </head>
 <body>
 
@@ -11465,6 +11470,8 @@ function chooseStorageMode(mode){
 /* ── 초기화: 앱 시작 시 모드 결정 ── */
 function _initStorageMode(){
   var saved = localStorage.getItem(LS_STORAGE_MODE);
+  /* ★(2026-12-06) 모니터 주소로 차량 약도 바로 표시(?monitor=1&car=): 이 기기에서 처음 여는 모니터 주소면 저장방식 선택창 없이 기본 서버(Firebase+로컬)로 바로 연결 */
+  if(!saved){ try{ if(new URLSearchParams(location.search).get('monitor')==='1' && typeof _PB_DEFAULTS!=='undefined' && _PB_DEFAULTS && _PB_DEFAULTS.url){ saved='both'; localStorage.setItem(LS_STORAGE_MODE,'both'); } }catch(e){} }
   if(!saved){
     /* 처음 실행 — 선택 팝업 표시 */
     setTimeout(_showStorageInitPopup, 600);
@@ -29648,11 +29655,24 @@ html.pb-mon #pbMonExit{display:block;}
     document.documentElement.classList.add('pb-mon');
     monClock(); _clkTimer=setInterval(monClock, 10000);
     /* 새로고침 시 마지막 약도 다시 표시 (현황판 데이터가 들어온 뒤) */
-    (function(){ var last=null; try{ last=JSON.parse(localStorage.getItem('pb_mon_last')||'null'); }catch(e){}
+    (function(){ try{ if(new URLSearchParams(location.search).get('car')) return; }catch(e){} /* ★(2026-12-06) 모니터 주소로 차량 약도 바로 표시(?monitor=1&car=): 차량 지정 주소면 지난 약도 복원 안 함 */ var last=null; try{ last=JSON.parse(localStorage.getItem('pb_mon_last')||'null'); }catch(e){}
       if(!last || !last.car || !last.at || Date.now()-last.at>=MON_SEC*1000) return; var tries=0;
       last={id:last.id, car:last.car, _monAt:last.at};
       var t=setInterval(function(){ tries++; if(_monBusy){ clearInterval(t); return; }
         if(findIdx(last.car)>=0){ clearInterval(t); monShow(last); } else if(tries>=20) clearInterval(t); }, 1000); })();
+    /* ★(2026-12-06) 모니터 주소로 차량 약도 바로 표시(?monitor=1&car=): 키불출앱 텔레그램·ntfy 「📍 주차위치 공유하기」 → 이 차량 약도를 바로 크게 표시 (2분 뒤 대기화면) */
+    (function(){
+      var q=null, mc=''; try{ q=new URLSearchParams(location.search); mc=String(q.get('car')||'').trim(); }catch(e){}
+      if(!mc) return;
+      try{ document.documentElement.classList.add('pb-mon-car'); }catch(e){}
+      var t0=Date.now();
+      (function wait(){
+        var el=Date.now()-t0, found=false; try{ found=findIdx(mc)>=0; }catch(e){}
+        var synced=!!window._fbSyncDone || el>8000;
+        if((found && synced) || el>20000){ try{ monQueue({car:mc, id:(q.get('eid')||''), _monAt:Date.now()}); }catch(e){} return; }
+        setTimeout(wait, 200);
+      })();
+    })();
   }
   /* ★(2026-11-15) 자동감지 약도주소(같은 도메인 view.html 확인됨)를 공용설정(pb_settings/viewBaseAuto)에 올려 둠
      → 출고서류앱이 별도 약도주소 설정 없이 같은 QR을 만들 수 있음 (직접 입력한 주소는 원래대로 viewBaseUrl로 공유됨) */
