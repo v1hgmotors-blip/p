@@ -2541,6 +2541,18 @@ html.pb-mon-car #pbMonQr{display:none !important;}
 html.pb-mon-car #pbMonBar{grid-template-columns:1fr auto !important;}
 html.pb-mon-car #pbMonHead{justify-self:start;text-align:left;}
 </style>
+<style>/* ★(2026-12-06b) 차량지정 모니터: 모니터 틀 유지 + 칸은 약도페이지처럼 — 텔레그램·ntfy 「주차위치 공유하기」(?monitor=1&car=): 제목줄·닫기·모니터 종료는 그대로,
+   약도 칸만 늘리지 않고 비율 그대로(약도 페이지처럼), 차량 칸은 깜박임 없이 빨간색 */
+html.pb-mon-car #pbMonShow{justify-content:center;}
+html.pb-mon-car #pbMonShow .dpm-wrap{flex:0 0 auto;}
+html.pb-mon-car #pbMonShow .dpm-map{flex:0 0 auto;}
+html.pb-mon-car #pbMonShow .dpm-t{animation:none !important;background:#E03131 !important;border-color:#B91C1C !important;box-shadow:none !important;}
+html.pb-mon-car #pbMonShow .dpm-t .c{animation:none !important;color:#FDE047 !important;}
+</style>
+<style>/* ★(2026-12-06) 약도 모니터 화면 저장 버튼 */
+#pbMonSave{background:#2563EB;color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:12px;padding:10px 16px;font-size:clamp(14px,1.8vw,20px);font-weight:900;cursor:pointer;font-family:inherit;margin-right:8px;}
+#pbMonSave[disabled]{opacity:.6;cursor:wait;}
+</style>
 </head>
 <body>
 
@@ -29387,16 +29399,20 @@ html.pb-mon #pbMonExit{display:block;}
     try{
       var t=wrap.querySelector('.dpm-map table'); if(!t) return;
       t.style.zoom=1; t.classList.remove('dpm-fill'); t.style.width=''; t.style.height='';
+      var _car=document.documentElement.classList.contains('pb-mon-car') && !!(wrap.closest && wrap.closest('#pbMonShow'));   /* ★(2026-12-06) 차량지정 모니터 = 약도페이지와 같은 모양: 칸을 늘리지 않고 비율 그대로 화면에 맞춤 */
+      if(_car){ var _tp=wrap.querySelector('.dpm-top'), _bar=document.getElementById('pbMonBar'); maxW=Math.min(maxW, (wrap.clientWidth||window.innerWidth)-24); maxH=Math.max(120, window.innerHeight-((_tp?_tp.offsetHeight:0)+(_bar?_bar.offsetHeight:0)+84)); }   /* ★(2026-12-06b) 차량지정 모니터: 모니터 틀 유지 + 칸은 약도페이지처럼 */
+      else{
       var mw=t.parentNode.clientWidth, mh=t.parentNode.clientHeight;
       if(mw>0) maxW=Math.min(maxW, mw-4);
       if(maxH===-1) maxH=(mh>20?mh-4:0);
+      }
       var w=t.offsetWidth, hh=t.offsetHeight; if(!w||!hh) return;
       t.classList.remove('dpm-fill'); t.style.width=''; t.style.height='';
       w=t.offsetWidth; hh=t.offsetHeight;
       var z=Math.max(.35, Math.min(maxZ||1, maxW/w, maxH?maxH/hh:99));
       t.style.zoom=z.toFixed(3);
       /* ★ 좌우·위아래 꽉 차게: 칸을 늘려서 남는 공간을 채움 */
-      if(maxH>0){ t.classList.add('dpm-fill');
+      if(maxH>0 && !_car){ t.classList.add('dpm-fill');
         for(var k=0;k<4;k++){   /* 칸 글씨 때문에 넘치면 조금씩 줄여서 꽉 맞춤 */
           t.style.zoom=z.toFixed(3); t.style.width=Math.floor(maxW/z)+'px'; t.style.height=Math.floor(maxH/z)+'px';
           var rb=t.getBoundingClientRect(), ov=Math.max(rb.width/maxW, rb.height/maxH);
@@ -29958,5 +29974,66 @@ html.pb-mon #pbMonExit{display:block;}
 })();
 </script>
 <!-- /검색 같은번호 선택 팝업 -->
+<script>/* ★(2026-12-06) 약도 모니터 화면 저장 버튼 — 「⬇️ 화면 저장」: 제목줄(🔑 차량 키불출·키번호) + 약도 카드를 PNG로 저장. 저장 도구(html2canvas)는 처음 누를 때만 받아옴 */
+(function(){
+  var H2C='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+  function load(cb){
+    if(window.html2canvas){ cb(true); return; }
+    var s=document.createElement('script'); s.src=H2C; s.onload=function(){ cb(!!window.html2canvas); }; s.onerror=function(){ cb(false); };
+    document.head.appendChild(s);
+  }
+  function stamp(){ var d=new Date(), p=function(n){ return ('0'+n).slice(-2); }; return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes()); }
+  function msg(t){ try{ if(typeof showAlert==='function'){ showAlert(t); setTimeout(function(){ try{ hideAlert(); }catch(e){} },2500); return; } }catch(e){} try{ alert(t); }catch(e){} }
+  function save(){
+    var btn=document.getElementById('pbMonSave'), show=document.getElementById('pbMonShow');
+    if(!show || show.style.display==='none'){ msg('저장할 약도가 없습니다'); return; }
+    var head=document.getElementById('pbMonHead'), wrap=show.querySelector('.dpm-wrap');
+    if(!wrap){ msg('저장할 약도가 없습니다'); return; }
+    if(btn){ btn.disabled=true; btn.textContent='⏳ 저장 중…'; }
+    function done(){ if(btn){ btn.disabled=false; btn.textContent='⬇️ 화면 저장'; } }
+    load(function(ok){
+      if(!ok){ done(); msg('⚠️ 저장 도구를 불러오지 못했습니다 (인터넷 연결 확인)'); return; }
+      /* html2canvas는 CSS zoom을 모름 → 화면 밖에 「제목줄 + 약도 카드」 복사본을 원래 크기(zoom 1)로 만들어 고해상도로 찍음 */
+      var box=document.createElement('div');
+      box.style.cssText='position:fixed;left:-20000px;top:0;background:#0F172A;padding:14px 16px 16px;display:inline-block;font-family:inherit;';
+      var hd=document.createElement('div'); hd.textContent=(head&&head.textContent)||''; hd.style.cssText='color:#BEF264;font-weight:900;font-size:22px;margin:0 0 10px;white-space:nowrap;'; if(hd.textContent) box.appendChild(hd);
+      var wc=wrap.cloneNode(true); wc.removeAttribute('id'); wc.style.cssText='background:#fff;border-radius:14px;padding:10px 12px 10px;margin:0;color:#1e293b;text-align:center;display:block;width:auto;';
+      wc.querySelectorAll('[id]').forEach(function(e){ e.removeAttribute('id'); });
+      var tc=wc.querySelector('.dpm-map table'); if(tc){ tc.style.zoom='1'; tc.classList.remove('dpm-fill'); tc.style.width=''; tc.style.height=''; tc.style.margin='0 auto'; }
+      var mp=wc.querySelector('.dpm-map'); if(mp){ mp.style.display='block'; mp.style.height='auto'; mp.style.flex='none'; }
+      wc.querySelectorAll('.dpm-t,.dpm-t .c').forEach(function(e){ e.style.animation='none'; });
+      var tt=wc.querySelector('.dpm-t'); if(tt){ tt.style.background='#E03131'; tt.style.borderColor='#B91C1C'; tt.style.boxShadow='none'; }
+      var ttc=wc.querySelector('.dpm-t .c'); if(ttc) ttc.style.color='#FDE047';
+      box.appendChild(wc); document.body.appendChild(box);
+      var sc=3;
+      window.html2canvas(box, {backgroundColor:'#0F172A', scale:sc, useCORS:true, logging:false}).then(function(cv){
+        try{ box.remove(); }catch(e){}
+        try{
+          var out=cv;
+          var car=''; try{ car=((head&&head.textContent)||'').match(/🔑\s*([^\s·]+)/)[1]; }catch(e){}
+          var name='주차위치_'+(car||'약도')+'_'+stamp()+'.png';
+          out.toBlob(function(b){
+            if(!b){ done(); msg('⚠️ 저장 실패'); return; }
+            var u=URL.createObjectURL(b), a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click();
+            setTimeout(function(){ try{ a.remove(); URL.revokeObjectURL(u); }catch(e){} }, 4000);
+            done(); msg('✅ 화면을 저장했습니다');
+          }, 'image/png');
+        }catch(e){ done(); msg('⚠️ 저장 실패'); }
+      }).catch(function(){ try{ box.remove(); }catch(e){} done(); msg('⚠️ 저장 실패'); });
+    });
+  }
+  window._pbMonSave=save;
+  function add(){
+    try{
+      if(document.getElementById('pbMonSave')) return;
+      var c=document.getElementById('pbMonClose'); if(!c) return;
+      var b=document.createElement('button'); b.type='button'; b.id='pbMonSave'; b.textContent='⬇️ 화면 저장'; b.onclick=save;
+      c.parentNode.insertBefore(b, c);
+      c.parentNode.style.display='flex'; c.parentNode.style.alignItems='center';
+    }catch(e){}
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', add); else add();
+})();
+</script>
 </body>
 </html>
