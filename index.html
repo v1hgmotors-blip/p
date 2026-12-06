@@ -2582,7 +2582,8 @@ html.pb-mon-car.pb-mon-loading body::before{content:'📍 주차위치 불러오
   var H=document.documentElement; H.classList.add('pb-mon-car','pb-mon-loading');
   var t0=Date.now(), iv=setInterval(function(){
     var s=document.getElementById('pbMonShow');
-    if((s && s.style.display==='flex') || Date.now()-t0>20000){ setTimeout(function(){ H.classList.remove('pb-mon-loading'); }, 120); clearInterval(iv); }
+    var _so=document.getElementById('storageInitOv');   /* ★(2026-12-06e) 차량지정 모니터 점검 수정: 입력창(상사코드 등)이 떠야 하면 가림 해제 */
+    if((s && s.style.display==='flex') || Date.now()-t0>20000 || (_so && (_so.classList.contains('show') || getComputedStyle(_so).display!=='none'))){ setTimeout(function(){ H.classList.remove('pb-mon-loading'); }, 120); clearInterval(iv); }
   }, 100);
 }catch(e){} })();
 </script>
@@ -29621,7 +29622,8 @@ html.pb-mon #pbMonExit{display:block;}
   };
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', popBtnSync); else popBtnSync();
   window.showDispatchPopup = function(entry){
-    if(_isMon){ monQueue(entry); return; }
+    if(_isMon){ if(document.documentElement.classList.contains('pb-mon-car')) return;   /* ★(2026-12-06e) 차량지정 모니터 점검 수정: 차량지정 화면은 다른 키불출로 바뀌지 않음 */
+      monQueue(entry); return; }
     if(!popOn()){   /* 팝업 끔 → 해당 칸만 펼쳐서 보여줌 */
       try{ var gi0=findIdx(carOf(entry)); if(gi0>=0){ expandPart(slotToPart(gi0)); setTimeout(function(){ var el=document.getElementById('slot_'+gi0); if(el) el.scrollIntoView({behavior:'smooth',block:'center'}); },300); } }catch(e){}
       return;
@@ -29674,8 +29676,10 @@ html.pb-mon #pbMonExit{display:block;}
     } else liveSet(null,'');
     if(_monTimer){ clearTimeout(_monTimer); _monTimer=null; }
     var at=(entry&&entry._monAt)||Date.now(), left=Math.max(1000, MON_SEC*1000-(Date.now()-at));
+    if(!document.documentElement.classList.contains('pb-mon-car')){   /* ★(2026-12-06e) 차량지정 모니터 점검 수정: 차량지정 화면은 2분 뒤 대기화면으로 안 넘어가고, 모니터 복원기록도 안 남김 */
     _monTimer=setTimeout(function(){ _monTimer=null; try{ localStorage.removeItem('pb_mon_last'); }catch(e){} monIdle(); }, left);
     try{ localStorage.setItem('pb_mon_last', JSON.stringify({id:(entry&&entry.id)||'', car:car, at:at})); }catch(e){}
+    }
   }
   window._pbMonClose = function(){ try{ localStorage.removeItem('pb_mon_last'); }catch(e){} if(_monTimer){ clearTimeout(_monTimer); _monTimer=null; } monIdle(); };
   window._pbMonExit = function(){
