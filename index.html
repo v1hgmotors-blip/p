@@ -2541,10 +2541,17 @@ html.pb-mon-car #pbMonQr{display:none !important;}
 html.pb-mon-car #pbMonBar{grid-template-columns:1fr auto !important;}
 html.pb-mon-car #pbMonHead{justify-self:start;text-align:left;}
 </style>
-<style>/* ★(2026-12-06b) 차량지정 모니터: 모니터 틀 유지 + 칸은 약도페이지처럼 — 텔레그램·ntfy 「주차위치 공유하기」(?monitor=1&car=): 제목줄·닫기·모니터 종료는 그대로,
-   약도 칸만 늘리지 않고 비율 그대로(약도 페이지처럼), 차량 칸은 깜박임 없이 빨간색 */
-html.pb-mon-car #pbMonShow{justify-content:center;}
-html.pb-mon-car #pbMonShow .dpm-wrap{flex:0 0 auto;}
+<style>/* ★(2026-12-06c) 차량지정 모니터: 여백 줄이고 칸 최대 크기 — 텔레그램·ntfy 「주차위치 공유하기」(?monitor=1&car=): 모니터 틀(제목줄·닫기·저장·모니터 종료)은 유지,
+   여백·제목 크기를 줄이고 주차칸은 비율 그대로 화면에 꽉 차게, 차량 칸은 깜박임 없이 빨간색 */
+html.pb-mon-car #pbMonOv{padding:4px;}
+html.pb-mon-car #pbMonShow{justify-content:center;padding-bottom:40px;}
+html.pb-mon-car #pbMonBar{margin-bottom:4px;gap:6px;}
+html.pb-mon-car #pbMonHead{font-size:clamp(15px,4.2vw,26px) !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+html.pb-mon-car #pbMonClose,html.pb-mon-car #pbMonSave{padding:7px 12px;font-size:clamp(13px,3.4vw,18px);border-radius:10px;}
+html.pb-mon-car #pbMonShow .dpm-wrap{flex:0 0 auto;padding:6px 4px 6px;border-radius:12px;}
+html.pb-mon-car #pbMonShow .dpm-top{margin-bottom:4px;}
+html.pb-mon-car #pbMonShow .dpm-ttl b{font-size:clamp(14px,3.6vw,22px) !important;line-height:1.2;}
+html.pb-mon-car #pbMonShow .dpm-ttl span{font-size:clamp(11px,2.8vw,15px) !important;margin-top:1px;}
 html.pb-mon-car #pbMonShow .dpm-map{flex:0 0 auto;}
 html.pb-mon-car #pbMonShow .dpm-t{animation:none !important;background:#E03131 !important;border-color:#B91C1C !important;box-shadow:none !important;}
 html.pb-mon-car #pbMonShow .dpm-t .c{animation:none !important;color:#FDE047 !important;}
@@ -29400,7 +29407,7 @@ html.pb-mon #pbMonExit{display:block;}
       var t=wrap.querySelector('.dpm-map table'); if(!t) return;
       t.style.zoom=1; t.classList.remove('dpm-fill'); t.style.width=''; t.style.height='';
       var _car=document.documentElement.classList.contains('pb-mon-car') && !!(wrap.closest && wrap.closest('#pbMonShow'));   /* ★(2026-12-06) 차량지정 모니터 = 약도페이지와 같은 모양: 칸을 늘리지 않고 비율 그대로 화면에 맞춤 */
-      if(_car){ var _tp=wrap.querySelector('.dpm-top'), _bar=document.getElementById('pbMonBar'); maxW=Math.min(maxW, (wrap.clientWidth||window.innerWidth)-24); maxH=Math.max(120, window.innerHeight-((_tp?_tp.offsetHeight:0)+(_bar?_bar.offsetHeight:0)+84)); }   /* ★(2026-12-06b) 차량지정 모니터: 모니터 틀 유지 + 칸은 약도페이지처럼 */
+      if(_car){ var _tp=wrap.querySelector('.dpm-top'), _bar=document.getElementById('pbMonBar'); maxW=Math.min(maxW, (wrap.clientWidth||window.innerWidth)-8); maxH=Math.max(120, window.innerHeight-((_tp?_tp.offsetHeight+4:0)+(_bar?_bar.offsetHeight+4:0)+8+12+40+6)); }   /* ★(2026-12-06c) 차량지정 모니터: 여백 줄이고 칸 최대 크기 */
       else{
       var mw=t.parentNode.clientWidth, mh=t.parentNode.clientHeight;
       if(mw>0) maxW=Math.min(maxW, mw-4);
