@@ -2595,6 +2595,9 @@ html.pb-mon-car #pbMonIdle{display:none !important;}
 html.pb-mon-car #pbMonExit{display:none !important;}
 html.pb-mon-car #fbRestoreOv.show{z-index:2147483647 !important;}
 </style>
+<style>/* ★(2026-12-07) 약도 모니터에서는 중복 차량 알림 숨김 — 모니터(공유 화면 포함)는 보기 전용이라 현황판 관리 알림(중복 차량 띠)을 띄우지 않음. 현황판 화면에서는 그대로 */
+html.pb-mon #dupBanner{display:none !important;}
+</style>
 </head>
 <body>
 
@@ -30064,6 +30067,8 @@ html.pb-mon #pbMonExit{display:block;}
           var name='주차위치_'+(car||'약도')+'_'+stamp()+'.png';
           out.toBlob(function(b){
             if(!b){ done(); msg('⚠️ 저장 실패'); return; }
+            /* ★(2026-12-07) 인앱브라우저(카톡 등) 닫기·화면저장: 카카오톡·네이버·인스타 등 앱 안 브라우저는 파일 내려받기를 못 함 → 그림을 띄우고 「길게 눌러 저장」 안내 */
+            if(window._pbInApp && window._pbInApp()){ done(); try{ window._pbShowSaveImg(out.toDataURL('image/png')); }catch(e){ msg('⚠️ 저장 실패'); } return; }
             var u=URL.createObjectURL(b), a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click();
             setTimeout(function(){ try{ a.remove(); URL.revokeObjectURL(u); }catch(e){} }, 4000);
             done(); msg('✅ 화면을 저장했습니다');
@@ -30125,8 +30130,19 @@ html.pb-mon #pbMonExit{display:block;}
   function wrap(){
     var o=window._pbMonClose; if(typeof o!=='function' || o._carW) return;
     var w=function(){
+      /* ★(2026-12-07) 인앱브라우저(카톡 등) 닫기·화면저장: 카카오톡 안 브라우저는 전용 주소로 닫음. 그 외 스크립트로 못 닫는 곳은 안내 */
+      var ua=navigator.userAgent||'';
+      if(/KAKAOTALK/i.test(ua)){ try{ location.href='kakaotalk://inappbrowser/close'; }catch(e){} }
+      if(/NAVER\(inapp/i.test(ua)){ try{ location.href='naverapp://inappbrowser/close'; }catch(e){} }
       try{ window.close(); }catch(e){}
-      setTimeout(function(){ try{ if(!window.closed && history.length>1) history.back(); }catch(e){} }, 250);
+      setTimeout(function(){ try{
+        if(window.closed || document.visibilityState==='hidden') return;
+        if(history.length>1){ history.back(); return; }
+        var n=document.getElementById('pbCloseTip'); if(n) n.remove();
+        n=document.createElement('div'); n.id='pbCloseTip'; n.textContent='화면 맨 위의 ✕ (또는 휴대폰 뒤로가기)로 닫아 주세요';
+        n.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:rgba(17,24,39,.95);color:#fff;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:800;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.4);';
+        document.body.appendChild(n); setTimeout(function(){ try{ n.remove(); }catch(e){} }, 3000);
+      }catch(e){} }, 300);
     };
     w._carW=1; window._pbMonClose=w;
   }
@@ -30138,6 +30154,20 @@ html.pb-mon #pbMonExit{display:block;}
     if(Date.now()-t0>30000) clearInterval(iv);
   }, 200);
 })();
+</script>
+<script>/* ★(2026-12-07) 인앱브라우저(카톡 등) 닫기·화면저장 */
+window._pbInApp=function(){ return /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|; wv\)/i.test(navigator.userAgent||''); };
+window._pbShowSaveImg=function(src){
+  var o=document.getElementById('pbSaveImgOv'); if(o) o.remove();
+  o=document.createElement('div'); o.id='pbSaveImgOv';
+  o.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;gap:10px;';
+  o.innerHTML='<div style="color:#FDE68A;font-weight:900;font-size:16px;text-align:center;">👆 아래 그림을 <u>길게 눌러</u> 「이미지 저장」을 선택하세요</div>'
+    +'<img alt="주차위치" style="max-width:100%;max-height:75vh;border-radius:10px;background:#0F172A;-webkit-touch-callout:default;user-select:auto;">'
+    +'<button type="button" style="background:#334155;color:#fff;border:none;border-radius:10px;padding:10px 22px;font-size:15px;font-weight:900;font-family:inherit;">✕ 닫기</button>';
+  o.querySelector('img').src=src;
+  o.querySelector('button').onclick=function(){ o.remove(); };
+  document.body.appendChild(o);
+};
 </script>
 </body>
 </html>
