@@ -2574,7 +2574,7 @@ html.pb-mon-car #pbMonShow .dpm-t .c{animation:none !important;color:#FDE047 !im
 </style>
 <style>/* ★(2026-12-06d) 차량지정 모니터: 현황판 로딩(스플래시) 화면 대신 검은 화면 + 짧은 안내만 */
 html.pb-mon-car #stabilizeOv{display:none !important;}
-html.pb-mon-car.pb-mon-loading body::before{content:'📍 주차위치 불러오는 중…';position:fixed;inset:0;z-index:2147483000;background:#0F172A;color:#FDE68A;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;}
+html.pb-mon-car.pb-mon-loading::after{content:'📍 주차위치 불러오는 중…';position:fixed;inset:0;z-index:2147483000;background:#0F172A;color:#FDE68A;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;}
 </style>
 <script>/* ★(2026-12-06d) 차량지정 모니터 주소면 처음부터 표시 → 약도가 뜨면 안내 지움 (20초 넘으면 그냥 지움) */
 (function(){ try{
@@ -2587,6 +2587,14 @@ html.pb-mon-car.pb-mon-loading body::before{content:'📍 주차위치 불러오
   }, 100);
 }catch(e){} })();
 </script>
+<style>/* ★(2026-12-07) 차량지정 모니터: 닫기·대기화면·서버선택 수정
+   · 「키불출 대기중」 화면·「모니터 종료」는 차량지정 화면에서 안 보임(현황판으로 넘어가지 않음)
+   · 불러오는 중 가림막은 html 맨 위에 (모니터 화면보다 위)
+   · 이 기기 저장 서버가 기본값과 달라 고르는 창이 뜨면 모니터 위로 보이게 */
+html.pb-mon-car #pbMonIdle{display:none !important;}
+html.pb-mon-car #pbMonExit{display:none !important;}
+html.pb-mon-car #fbRestoreOv.show{z-index:2147483647 !important;}
+</style>
 </head>
 <body>
 
@@ -30109,6 +30117,26 @@ html.pb-mon #pbMonExit{display:block;}
     if(!e.ctrlKey || !e.target.closest || !e.target.closest('#pbMonShow .dpm-map')) return;
     e.preventDefault(); apply((window._pbMonUZ||1)*(e.deltaY<0?1.12:1/1.12), e.clientX, e.clientY);
   }, {passive:false});
+})();
+</script>
+<script>/* ★(2026-12-07) 차량지정 모니터: 닫기·대기화면·서버선택 수정 — 차량지정 화면의 「✕ 닫기」 = 이 창 닫기(안 닫히면 이전 화면으로). 약도 모니터/현황판으로 가지 않음 */
+(function(){
+  if(!/[?&]monitor=1(&|$)/.test(location.search) || !/[?&]car=/.test(location.search)) return;
+  function wrap(){
+    var o=window._pbMonClose; if(typeof o!=='function' || o._carW) return;
+    var w=function(){
+      try{ window.close(); }catch(e){}
+      setTimeout(function(){ try{ if(!window.closed && history.length>1) history.back(); }catch(e){} }, 250);
+    };
+    w._carW=1; window._pbMonClose=w;
+  }
+  wrap(); if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', wrap); setTimeout(wrap, 1500);
+  /* 서버 선택창이 뜨면 가림막을 걷어서 고를 수 있게 */
+  var t0=Date.now(), iv=setInterval(function(){
+    var r=document.getElementById('fbRestoreOv');
+    if(r && r.classList.contains('show')){ document.documentElement.classList.remove('pb-mon-loading'); }
+    if(Date.now()-t0>30000) clearInterval(iv);
+  }, 200);
 })();
 </script>
 </body>
