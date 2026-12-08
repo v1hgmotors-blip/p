@@ -29358,7 +29358,7 @@ html.pb-mon #pbMonExit{display:block;}
 #pbMonShow .dpm-ttl span{font-size:15px;}
 </style>
 <div id="pbMonOv">
-  <div id="pbMonIdle"><div class="t">🔑 키불출 대기중</div><div class="s">키불출앱에서 키를 불출하면 이 화면에 실시간 약도가 표시됩니다</div><div class="k" id="pbMonClock"></div></div>
+  <div id="pbMonIdle"><div class="t">🔑 키불출 대기중</div><div class="s">키불출앱에서 키를 불출하면 이 화면에 실시간 주차위치가 표시됩니다.</div><div class="k" id="pbMonClock"></div></div>
   <div id="pbMonShow"><div id="pbMonBar"><div id="pbMonQr"></div><div id="pbMonHead"></div><div style="justify-self:end;"><button type="button" id="pbMonClose" onclick="_pbMonClose()">✕ 닫기</button></div></div><div class="dpm-wrap" id="pbMonMap"></div></div>
 </div>
 <button id="pbMonExit" type="button" onclick="_pbMonExit()">✕ 모니터 종료</button>
@@ -29531,7 +29531,7 @@ html.pb-mon #pbMonExit{display:block;}
       if(!ok){ wrap.classList.add('dpm-qrwarn'); wrap.innerHTML='<div class="dpm-warn">⚠️ 설정에서 약도주소를 입력하면<br>QR코드가 보입니다</div>'; return; }
       qrUrl(gi, entry, function(u){
         if(!u || !box.isConnected){ return; }
-        try{ _drawQRCanvas(box, u, 300); }catch(e){}
+        try{ if(typeof window._pbMonQrDraw==='function') window._pbMonQrDraw(box, u); else _drawQRCanvas(box, u, 300); }catch(e){ try{ _drawQRCanvas(box, u, 300); }catch(e2){} }   /* ★(2026-12-08) 약도 모니터 QR 선명하게(가까이서도 인식) */
       });
     });
   }
@@ -30168,6 +30168,80 @@ window._pbShowSaveImg=function(src){
   o.querySelector('button').onclick=function(){ o.remove(); };
   document.body.appendChild(o);
 };
+</script>
+<script>/* ★(2026-12-08) 약도 모니터 QR 선명하게(가까이서도 인식)
+   큰 모니터에서 QR이 흐릿하게 늘려 그려져(300px 그림을 150px로 줄임 → 칸 경계가 번짐) 가까이서 인식이 잘 안 됐음.
+   · 칸 하나 = 화면 픽셀 정수배로 또렷하게(image-rendering:pixelated)  · 바깥 흰 여백 4칸(QR 표준)
+   · 완전 검정  · 오류정정 L(화면용, 칸 수 줄어 칸이 더 큼) */
+window._pbMonQrDraw=function(box, text){
+  var L=window._QRCodeLib; if(!L || !L.create){ _drawQRCanvas(box, text, 300); return; }
+  var q=L.create(text,{errorCorrectionLevel:'L'}), n=q.modules.size+8;
+  var tgt=Math.max(110, Math.min(170, Math.round(window.innerHeight*0.15)));
+  var k=Math.max(2, Math.floor(tgt/n)), dpr=Math.max(1, Math.round(window.devicePixelRatio||1));
+  L.toCanvas(text,{errorCorrectionLevel:'L', margin:4, scale:k*dpr, color:{dark:'#000000', light:'#FFFFFF'}}, function(err, cv){
+    if(err){ _drawQRCanvas(box, text, 300); return; }
+    var px=(k*n)+'px';
+    cv.style.setProperty('width',px,'important'); cv.style.setProperty('height',px,'important');
+    cv.style.imageRendering='pixelated'; cv.style.display='block';
+    box.style.setProperty('width',px,'important'); box.style.setProperty('height',px,'important'); box.style.borderRadius='0';
+    box.innerHTML=''; box.appendChild(cv);
+  });
+};
+</script>
+<script>/* ★(2026-12-08) 모든 QR 또렷하게(여백 4칸·완전 검정·칸 정수배)
+   · 화면 QR: 칸 하나를 화면 화소 정수배로 또렷하게(번짐 없음) + 바깥 흰 여백 4칸(표준) + 완전 검정
+   · 크기는 원래 자리 크기 안에서만(더 커지지 않음) */
+(function(){
+  function lib(){ return (window._QRCodeLib && window._QRCodeLib.create && window._QRCodeLib.toCanvas) ? window._QRCodeLib : null; }
+  window._kdQrCrisp=function(text, css, ecc, cb){
+    try{
+      var L=lib(); if(!L){ cb(null); return; }
+      ecc=ecc||'M'; var n=L.create(String(text),{errorCorrectionLevel:ecc}).modules.size+8;
+      var d0=(css||150), k=Math.round(d0/n); if(k*n>d0*1.15) k--;
+      var dpr=Math.max(1, Math.round(window.devicePixelRatio||1));
+      if(k<2){   /* 작은 QR: 칸 정수배가 안 되면 자리 크기 그대로(여백 4칸·완전 검정만) */
+        L.toCanvas(String(text),{errorCorrectionLevel:ecc, margin:4, width:Math.round(d0*dpr), color:{dark:'#000000', light:'#FFFFFF'}}, function(err, cv){
+          if(err||!cv){ cb(null); return; }
+          var px=d0+'px'; cv.style.setProperty('width',px,'important'); cv.style.setProperty('height',px,'important'); cv.style.display='block'; cv.style.margin='0 auto'; cb(cv);
+        });
+        return;
+      }
+      L.toCanvas(String(text),{errorCorrectionLevel:ecc, margin:4, scale:k*dpr, color:{dark:'#000000', light:'#FFFFFF'}}, function(err, cv){
+        if(err||!cv){ cb(null); return; }
+        var px=(k*n)+'px'; cv.style.setProperty('width',px,'important'); cv.style.setProperty('height',px,'important');
+        cv.style.imageRendering='pixelated'; cv.style.display='block'; cv.style.margin='0 auto'; cb(cv);
+      });
+    }catch(e){ cb(null); }
+  };
+  /* toCanvas 와 같은 모양으로 쓰는 판 (키불출앱 화면 QR) */
+  window._kdQrCrispTC=function(text, opts, f){
+    var L=lib(); var css=(opts&&opts.width)||150;
+    window._kdQrCrisp(text, css, (opts&&opts.errorCorrectionLevel)||'M', function(cv){
+      if(cv){ f(null, cv); return; }
+      try{ (L||window.QRCode).toCanvas(text, opts, f); }catch(e){ f(e); }
+    });
+  };
+  function makeWrap(orig){
+    if(typeof orig!=='function' || orig._crisp) return orig;
+    var w=function(container, text, size){
+      size=size||150;
+      try{
+        var cw=0; try{ var cs=getComputedStyle(container); cw=Math.round(container.getBoundingClientRect().width-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0)); }catch(e){}
+        var d=(cw>40 && cw<size)?cw:size;
+        window._kdQrCrisp(text, d, 'M', function(cv){
+          if(!cv){ orig(container, text, size); return; }
+          container.innerHTML=''; container.appendChild(cv);
+        });
+      }catch(e){ orig(container, text, size); }
+    };
+    w._crisp=1; return w;
+  }
+  if(typeof window._drawQRCanvas==='function'){ window._drawQRCanvas=makeWrap(window._drawQRCanvas); }
+  else{
+    /* 출고서류앱처럼 QR 도구를 나중에 불러오는 앱: 그려지는 함수가 생기는 순간 감쌈 */
+    try{ var cur; Object.defineProperty(window,'_drawQRCanvas',{configurable:true, get:function(){ return cur; }, set:function(v){ cur=makeWrap(v); }}); }catch(e){}
+  }
+})();
 </script>
 </body>
 </html>
