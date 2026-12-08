@@ -2598,6 +2598,25 @@ html.pb-mon-car #fbRestoreOv.show{z-index:2147483647 !important;}
 <style>/* ★(2026-12-07) 약도 모니터에서는 중복 차량 알림 숨김 — 모니터(공유 화면 포함)는 보기 전용이라 현황판 관리 알림(중복 차량 띠)을 띄우지 않음. 현황판 화면에서는 그대로 */
 html.pb-mon #dupBanner{display:none !important;}
 </style>
+<style>/* ★(2026-12-08) 약도 모니터 새로고침 때 로딩·로그인 화면 안 보이게
+   모니터 PC가 페이지를 다시 열 때(절전 복귀·브라우저 탭 정리 등) 현황판 로딩 화면과 로그인 화면이 잠깐 보였음.
+   ?monitor=1 이면 처음부터: 로딩(스플래시)·로그인·PIN 화면을 보이지 않게 하고, 모니터 화면이 준비될 때까지 어두운 화면만 */
+html.pb-mon-early #stabilizeOv{display:none !important;}
+html.pb-mon-early #kdLoginOv,html.pb-mon-early #kdLoginBack,html.pb-mon-early #pinLockOv{visibility:hidden !important;opacity:0 !important;pointer-events:none !important;}
+html.pb-mon-early.pb-mon-wait::before{content:'';position:fixed;inset:0;z-index:2147482000;background:#0B1220;}
+</style>
+<script>/* ★(2026-12-08) 약도 모니터 새로고침 때 로딩·로그인 화면 안 보이게 */
+(function(){ try{
+  if(!/[?&]monitor=1(&|$)/.test(location.search)) return;
+  var H=document.documentElement; H.classList.add('pb-mon-early','pb-mon-wait');
+  var t0=Date.now(), iv=setInterval(function(){
+    var ov=document.getElementById('pbMonOv'), so=document.getElementById('storageInitOv'), fr=document.getElementById('fbRestoreOv');
+    var ready=H.classList.contains('pb-mon') && ov && getComputedStyle(ov).display!=='none';
+    var ask=(so && (so.classList.contains('show') || getComputedStyle(so).display!=='none')) || (fr && fr.classList.contains('show'));
+    if(ready || ask || Date.now()-t0>20000){ H.classList.remove('pb-mon-wait'); clearInterval(iv); }
+  }, 100);
+}catch(e){} })();
+</script>
 </head>
 <body>
 
