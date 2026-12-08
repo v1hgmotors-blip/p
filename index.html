@@ -30072,7 +30072,7 @@ html.pb-mon #pbMonExit{display:block;}
       var wc=wrap.cloneNode(true); wc.removeAttribute('id'); wc.style.cssText='background:#fff;border-radius:14px;padding:10px 12px 10px;margin:0;color:#1e293b;text-align:center;display:block;width:auto;';
       wc.querySelectorAll('[id]').forEach(function(e){ e.removeAttribute('id'); });
       var tc=wc.querySelector('.dpm-map table'); if(tc){ tc.style.zoom='1'; tc.classList.remove('dpm-fill'); tc.style.width=''; tc.style.height=''; tc.style.margin='0 auto'; }
-      var mp=wc.querySelector('.dpm-map'); if(mp){ mp.style.display='block'; mp.style.height='auto'; mp.style.flex='none'; }
+      var mp=wc.querySelector('.dpm-map'); if(mp){ mp.style.display='block'; mp.style.height='auto'; mp.style.flex='none'; /* ★(2026-12-08c) 저장 복사본 확대영역 폭제한 해제: 화면 확대·축소용 max-width가 복사본에 남아 약도가 넓어지지 못하던 문제 */ mp.style.maxWidth='none'; mp.style.maxHeight='none'; mp.style.width='auto'; mp.style.overflow='visible'; }
       wc.querySelectorAll('.dpm-t,.dpm-t .c').forEach(function(e){ e.style.animation='none'; });
       var tt=wc.querySelector('.dpm-t'); if(tt){ tt.style.background='#E03131'; tt.style.borderColor='#B91C1C'; tt.style.boxShadow='none'; }
       var ttc=wc.querySelector('.dpm-t .c'); if(ttc) ttc.style.color='#FDE047';
@@ -30086,7 +30086,9 @@ html.pb-mon #pbMonExit{display:block;}
         var _bw=box.offsetWidth, _bh=box.offsetHeight;
         if(tc && _bh>0 && _bw/_bh < _tg-0.02){
           var _W=Math.round(_bh*_tg);
-          box.style.width=_W+'px'; wc.style.width='auto'; tc.classList.add('dpm-fill'); tc.style.width='100%';
+          box.style.width=_W+'px'; wc.style.width='auto';
+          /* ★(2026-12-08b) 화면저장 칸 폭 직접 지정: 표 자동 늘리기(table-layout)가 일부 브라우저·약도(통로 칸 등)에서 안 먹어 약도가 왼쪽에 붙고 오른쪽이 비던 문제 → 각 열 칸 폭을 px로 직접 넓힘 */
+          (function(){ try{ var avail=mp?mp.clientWidth:0, cw=tc.offsetWidth, r0=tc.rows[0]; if(!r0) return; var cells=[].filter.call(r0.cells,function(c){ return c.classList.contains('dpm-c'); }), n=cells.length; if(!n || avail<=cw+4) return; var add=Math.floor((avail-cw-4)/n); if(add<1) return; var ws=cells.map(function(c){ return c.getBoundingClientRect().width; }); [].forEach.call(tc.rows,function(r){ var j=0; [].forEach.call(r.cells,function(c){ if(c.classList.contains('dpm-c')||c.classList.contains('dpm-h')){ var w=ws[j++]; if(w){ var px=Math.floor(w+add)+'px'; c.style.boxSizing='border-box'; c.style.width=px; c.style.minWidth=px; c.style.maxWidth=px; } } }); }); }catch(e){} })();
           var _bh2=box.offsetHeight; if(_bh2>_bh+2){ box.style.width=Math.round(_bh2*_tg)+'px'; }
         }
       }catch(e){}
