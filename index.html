@@ -30067,12 +30067,15 @@ html.pb-mon #pbMonExit{display:block;}
       if(!ok){ done(); msg('⚠️ 저장 도구를 불러오지 못했습니다 (인터넷 연결 확인)'); return; }
       /* html2canvas는 CSS zoom을 모름 → 화면 밖에 「제목줄 + 약도 카드」 복사본을 원래 크기(zoom 1)로 만들어 고해상도로 찍음 */
       var box=document.createElement('div');
-      box.style.cssText='position:fixed;left:-20000px;top:0;background:#0F172A;padding:14px 16px 16px;display:inline-block;font-family:inherit;';
-      var hd=document.createElement('div'); hd.textContent=(head&&head.textContent)||''; hd.style.cssText='color:#BEF264;font-weight:900;font-size:22px;margin:0 0 10px;white-space:nowrap;'; if(hd.textContent) box.appendChild(hd);
+      box.style.cssText='position:fixed;left:-20000px;top:0;background:#0F172A;padding:8px 12px 10px;display:inline-block;font-family:inherit;';
+      var hd=document.createElement('div'); hd.textContent=(head&&head.textContent)||''; hd.style.cssText='color:#BEF264;font-weight:900;font-size:17px;margin:0 0 5px;line-height:1.2;white-space:nowrap;'; if(hd.textContent) box.appendChild(hd);
       var wc=wrap.cloneNode(true); wc.removeAttribute('id'); wc.style.cssText='background:#fff;border-radius:14px;padding:10px 12px 10px;margin:0;color:#1e293b;text-align:center;display:block;width:auto;';
       wc.querySelectorAll('[id]').forEach(function(e){ e.removeAttribute('id'); });
       var tc=wc.querySelector('.dpm-map table'); if(tc){ tc.style.zoom='1'; tc.classList.remove('dpm-fill'); tc.style.width=''; tc.style.height=''; tc.style.margin='0 auto'; }
       var mp=wc.querySelector('.dpm-map'); if(mp){ mp.style.display='block'; mp.style.height='auto'; mp.style.flex='none'; /* ★(2026-12-08c) 저장 복사본 확대영역 폭제한 해제: 화면 확대·축소용 max-width가 복사본에 남아 약도가 넓어지지 못하던 문제 */ mp.style.maxWidth='none'; mp.style.maxHeight='none'; mp.style.width='auto'; mp.style.overflow='visible'; }
+      /* ★(2026-12-08) 공유 약도화면 QR + 저장그림 QR·제목줄 축소: 저장 그림에도 QR(카드 왼쪽 위) — 복사한 캔버스는 비어 있으므로 저장용으로 새로 그림 */
+      try{ wc.querySelectorAll('.pbcar-qr').forEach(function(e){ e.remove(); }); var _qt=window._pbMonQrLast, _tp=wc.querySelector('.dpm-top');
+        if(_qt && _tp && window._pbQrCanvas){ var _Q=64, _qc=window._pbQrCanvas(_qt, _Q, 3); if(_qc){ var _qe=document.createElement('div'); _qe.style.cssText='position:absolute;left:0;top:0;line-height:0;'; _qe.appendChild(_qc); _tp.style.position='relative'; _tp.style.minHeight=_Q+'px'; _tp.style.paddingLeft=(_Q+8)+'px'; _tp.style.paddingRight=(_Q+8)+'px'; _tp.style.boxSizing='border-box'; _tp.style.marginBottom='0'; _tp.insertBefore(_qe, _tp.firstChild); } } }catch(e){}
       wc.querySelectorAll('.dpm-t,.dpm-t .c').forEach(function(e){ e.style.animation='none'; });
       var tt=wc.querySelector('.dpm-t'); if(tt){ tt.style.background='#E03131'; tt.style.borderColor='#B91C1C'; tt.style.boxShadow='none'; }
       var ttc=wc.querySelector('.dpm-t .c'); if(ttc) ttc.style.color='#FDE047';
@@ -30287,6 +30290,82 @@ window._pbMonQrDraw=function(box, text){
   ['performDailyAutoBackup','_checkMissedPmBackup','_schedulePmBackup','_doBackup','_autoDownloadBackupFile','_autoBackupTick'].forEach(function(n){
     try{ if(typeof window[n]==='function') window[n]=noop; }catch(e){}
   });
+})();
+</script>
+<script>/* ★(2026-12-08) 공유 약도화면(차량지정)에서는 약도 자동발송 안 함
+   텔레그램 등으로 공유된 약도 화면(?monitor=1&car=)을 직원 폰에서 열면, 이 화면도 키불출 이벤트를 받아 약도 자동발송 요청을 만들었음
+   → 서버가 「이미 발송된 건」으로 막으면서 딜러 전화번호가 담긴 초록 알림이 공유 화면에 뜸. 공유 화면은 보기 전용이라 발송 요청을 만들지 않음
+   (발송은 지금처럼 현황판·모니터 PC에서 처리) */
+(function(){
+  try{ if(!/[?&]monitor=1(&|$)/.test(location.search) || !/[?&]car=[^&]/.test(location.search)) return; }catch(e){ return; }
+  function off(){ try{ window._autoSendRouteSms=function(){}; }catch(e){} }
+  off(); window.addEventListener('load', off); setTimeout(off, 0);
+})();
+</script>
+<style>/* ★(2026-12-08) 공유 약도화면 QR + 저장그림 QR·제목줄 축소 */
+html.pb-car-hasqr.pb-mon-car #pbMonShow .dpm-top{position:relative;min-height:var(--cqr,60px);padding-left:calc(var(--cqr,60px) + 8px);padding-right:calc(var(--cqr,60px) + 8px);box-sizing:border-box;}
+html.pb-mon-car #pbMonShow .pbcar-qr{position:absolute;left:0;top:0;cursor:zoom-in;line-height:0;}
+#pbCarQrBig{position:fixed;inset:0;z-index:2147483646;background:rgba(15,23,42,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;}
+#pbCarQrBig.show{display:flex;}
+#pbCarQrBig .b{background:#fff;padding:14px;border-radius:14px;line-height:0;}
+#pbCarQrBig .t{color:#fff;font-weight:800;font-size:15px;text-align:center;line-height:1.5;}
+</style>
+<script>/* ★(2026-12-08) 공유 약도화면 QR + 저장그림 QR·제목줄 축소
+   · 텔레그램·ntfy 「📍 주차위치 공유하기」로 열리는 화면(?monitor=1&car=)에도 모니터처럼 QR 표시 — 약도 카드 왼쪽 위. 누르면 크게
+   · 「화면 저장」 그림에도 QR(카드 왼쪽 위) 포함 (모니터 PC에서 저장해도 포함)
+   · QR은 모니터와 같은 주소(주차위치·출고서류 모바일 화면) · 칸 하나를 화면 화소 정수배로 또렷하게 */
+(function(){
+  var CAR=false; try{ CAR=/[?&]monitor=1(&|$)/.test(location.search) && /[?&]car=[^&]/.test(location.search); }catch(e){}
+  function lib(){ var l=window._QRCodeLib; return (l && l.create) ? l : null; }
+  /* 동기 QR 캔버스: cssPx 크기 안에서 칸 하나 = 정수 화소(scale배) */
+  window._pbQrCanvas=function(text, cssPx, scale){
+    var l=lib(); if(!l || !text) return null;
+    try{
+      var q=l.create(String(text),{errorCorrectionLevel:'L'}), N=q.modules.size, m=2, n=N+m*2;
+      var k=Math.max(1, Math.floor(cssPx*scale/n)), cv=document.createElement('canvas');
+      cv.width=cv.height=k*n; var g=cv.getContext('2d'); g.fillStyle='#FFFFFF'; g.fillRect(0,0,cv.width,cv.height); g.fillStyle='#000000';
+      for(var r=0;r<N;r++) for(var c=0;c<N;c++){ if(q.modules.get(r,c)) g.fillRect((c+m)*k,(r+m)*k,k,k); }
+      var css=(k*n/scale)+'px'; cv.style.width=css; cv.style.height=css; cv.style.imageRendering='pixelated'; cv.style.display='block';
+      return cv;
+    }catch(e){ return null; }
+  };
+  function S(){ var land=window.innerWidth>window.innerHeight; return Math.max(44, Math.min(110, Math.round(Math.min(window.innerWidth,window.innerHeight)*(land?0.12:0.16)))); }
+  function dpr(){ return Math.max(1, window.devicePixelRatio||1); }
+  function setVar(){ try{ document.documentElement.style.setProperty('--cqr', S()+'px'); }catch(e){} }
+  function big(){
+    var t=window._pbMonQrLast; if(!t) return;
+    var ov=document.getElementById('pbCarQrBig');
+    if(!ov){ ov=document.createElement('div'); ov.id='pbCarQrBig'; ov.innerHTML='<div class="b"></div><div class="t">📱 폰으로 스캔하면 주차위치와 출고서류를<br>모바일로 받아보실 수 있습니다<br><span style="opacity:.7;font-size:13px;">화면을 누르면 닫힙니다</span></div>'; ov.onclick=function(){ ov.classList.remove('show'); }; document.body.appendChild(ov); }
+    var b=ov.querySelector('.b'), cv=window._pbQrCanvas(t, Math.round(Math.min(window.innerWidth,window.innerHeight)*0.7)-28, dpr());
+    b.innerHTML=''; if(cv) b.appendChild(cv); ov.classList.add('show');
+  }
+  var _lastS=0;
+  function put(){
+    if(!CAR) return;
+    var t=window._pbMonQrLast, map=document.getElementById('pbMonMap'); if(!t || !map) return;
+    var top=map.querySelector('.dpm-top'); if(!top) return;
+    var el=top.querySelector('.pbcar-qr'), s=S();
+    if(el && el.dataset.t===t && _lastS===s) return;
+    var cv=window._pbQrCanvas(t, s, dpr()); if(!cv) return;
+    if(!el){ el=document.createElement('div'); el.className='pbcar-qr'; el.title='눌러서 크게 보기'; el.onclick=function(e){ e.stopPropagation(); big(); }; top.insertBefore(el, top.firstChild); }
+    el.dataset.t=t; _lastS=s; el.innerHTML=''; el.appendChild(cv);
+    try{ document.documentElement.style.setProperty('--cqr', Math.ceil(parseFloat(cv.style.width))+'px'); }catch(e){}   /* 제목줄 높이 = 실제 QR 크기 */
+    var had=document.documentElement.classList.contains('pb-car-hasqr');
+    document.documentElement.classList.add('pb-car-hasqr');
+    if(!had){ try{ window.dispatchEvent(new Event('resize')); }catch(e){} }   /* 제목줄 높이가 바뀌었으니 약도 크기 다시 맞춤 */
+  }
+  function wrap(){
+    var od=window._pbMonQrDraw; if(typeof od!=='function' || od._pbCarQr) return;
+    var nw=function(box, text){ try{ window._pbMonQrLast=String(text||''); }catch(e){} var r=od.apply(this, arguments); try{ put(); }catch(e){} return r; };
+    nw._pbCarQr=1; window._pbMonQrDraw=nw;
+  }
+  wrap(); window.addEventListener('load', wrap);
+  if(CAR){
+    setVar();
+    window.addEventListener('resize', function(){ if(S()!==_lastS){ setVar(); setTimeout(put, 200); } });
+    var go=function(){ var m=document.getElementById('pbMonMap'); if(!m){ setTimeout(go, 300); return; } try{ new MutationObserver(function(){ setTimeout(put, 0); }).observe(m, {childList:true}); }catch(e){} };
+    go();
+  }
 })();
 </script>
 </body>
