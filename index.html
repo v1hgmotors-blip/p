@@ -30368,5 +30368,23 @@ html.pb-mon-car #pbMonShow .pbcar-qr{position:absolute;left:0;top:0;cursor:zoom-
   }
 })();
 </script>
+<script>/* ★(2026-12-09) GitHub 모니터 주소: 모니터 종료 = 화면 닫기
+   github.io 의 ?monitor=1 화면에서 우측 하단 「✕ 모니터 종료」를 누르면 주차현황판으로 가지 않고 창(탭)을 닫음
+   · 브라우저가 스크립트로 닫기를 막는 경우(주소를 직접 입력해 연 탭 등)에는 빈 화면(about:blank)으로 바꿔 모니터를 멈춤
+   · 다른 주소(kp-parking.web.app 등)는 지금처럼 현황판으로 돌아감 */
+(function(){
+  try{ if(!/(^|\.)github\.io$/i.test(location.hostname)) return; if(!/[?&]monitor=1(&|$)/.test(location.search)) return; }catch(e){ return; }
+  function setup(){
+    window._pbMonExit=function(){
+      try{ if(!confirm('모니터 화면을 닫을까요?')) return; }catch(e){}
+      try{ window.open('','_self'); }catch(e){}
+      try{ window.close(); }catch(e){}
+      setTimeout(function(){ try{ location.replace('about:blank'); }catch(e){} }, 400);
+    };
+    try{ var b=document.getElementById('pbMonExit'); if(b) b.textContent='✕ 모니터 닫기'; }catch(e){}
+  }
+  setup(); window.addEventListener('load', setup);
+})();
+</script>
 </body>
 </html>
