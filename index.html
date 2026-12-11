@@ -30484,5 +30484,147 @@ window._ecLeftTxt=function(ms){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
 </script>
+<script>/* ★(2026-12-11) 슬롯 색상 (열 전체 · 한 칸)
+   · 열 메뉴(열 이름 누르기)의 「🎨 이 열 색상」 버튼을 반으로 나눔: 왼쪽 「🎨 열 색상」(열 이름칸 — 기존 그대로) / 오른쪽 「🎨 슬롯 색상」(이 열의 모든 주차칸 바탕색)
+   · 주차칸 오른쪽 마우스 「빠른 메뉴」 아래에 「🎨 이 칸 색상」 — 누른 칸 하나만 바탕색 변경 (↺ 로 원래색)
+   · 한 칸 색상이 열 전체 색상보다 우선 · 「사용안함」 칸(회색)은 그대로 회색
+   · 저장: 이 기기 + 공용설정(pb_settings/slotBg)으로 모든 기기에 동기화 · 열 밀기/당기기 때 색상도 같이 이동
+   · 「색 초기화」(열 메뉴)는 열 이름칸 색 + 이 열의 슬롯 색(열 전체·한 칸)을 함께 원래대로 */
+(function(){
+  var LS='pb_slot_bg';
+  function get(){ try{ var o=JSON.parse(localStorage.getItem(LS)||'{}'); return (o && typeof o==='object')?o:{}; }catch(e){ return {}; } }
+  function save(o){ try{ localStorage.setItem(LS, JSON.stringify(o)); }catch(e){} }
+  function okColor(v){ return typeof v==='string' && /^#[0-9a-fA-F]{3,8}$/.test(v); }
+  function push(upd){ try{ if(Object.keys(upd).length && typeof pushSettings==='function') pushSettings(upd); }catch(e){} }
+  var sig='';
+  function css(force){
+    try{
+      var o=get(), offs=(typeof PART_OFFSETS!=='undefined')?PART_OFFSETS:[], cc=(typeof PART_COL_COUNTS!=='undefined')?PART_COL_COUNTS:[], rc=(typeof PART_ROW_COUNTS!=='undefined')?PART_ROW_COUNTS:[];
+      var s=JSON.stringify([o,offs,cc,rc]); if(!force && s===sig) return; sig=s;
+      var map={};
+      function put(p,c,r,col){ var cols=cc[p-1], rows=rc[p-1]; if(!(cols>0) || !(rows>0) || c<1 || c>cols || r<1 || r>rows || offs[p-1]==null) return; map[offs[p-1]+(r-1)*cols+(c-1)]=col; }
+      Object.keys(o).forEach(function(k){ var m=k.match(/^p(\d+)c(\d+)$/); if(!m || !okColor(o[k])) return; var p=+m[1], c=+m[2], rows=rc[p-1]||0; for(var r=1;r<=rows;r++) put(p,c,r,o[k]); });
+      Object.keys(o).forEach(function(k){ var m=k.match(/^p(\d+)c(\d+)r(\d+)$/); if(!m || !okColor(o[k])) return; put(+m[1],+m[2],+m[3],o[k]); });   /* 한 칸 색상이 우선 */
+      var t=''; Object.keys(map).forEach(function(i){ t+='#slot_'+i+'{background-color:'+map[i]+';}\n'; });
+      var el=document.getElementById('pbSlotBgCss'); if(!el){ el=document.createElement('style'); el.id='pbSlotBgCss'; document.head.appendChild(el); }
+      if(el.textContent!==t) el.textContent=t;
+    }catch(e){}
+  }
+  window._pbSlotBgApply=function(){ css(true); };
+  function setKey(k,v){ var o=get(), u={}; if(okColor(v)){ o[k]=v; u['slotBg/'+k]=v; } else { if(o[k]===undefined) return; delete o[k]; u['slotBg/'+k]=null; } save(o); css(true); push(u); }
+  window._pbSetColSlotBg=function(p,c,v){ setKey('p'+p+'c'+c, v); };
+  window._pbSetOneSlotBg=function(p,c,r,v){ setKey('p'+p+'c'+c+'r'+r, v); };
+  window._pbClearColSlotBg=function(p,c){
+    var o=get(), u={}, re=new RegExp('^p'+p+'c'+c+'(r\\d+)?$');
+    Object.keys(o).forEach(function(k){ if(re.test(k)){ delete o[k]; u['slotBg/'+k]=null; } });
+    save(o); css(true); push(u);
+  };
+  function coordOfIdx(gi){ try{ var id=(typeof _gidx2id==='function')?_gidx2id(gi):null; var m=id&&String(id).match(/^C_(\d+)_(\d+)_(\d+)$/); return m?{p:+m[1],c:+m[2],r:+m[3]}:null; }catch(e){ return null; } }
+  /* 다른 기기에서 바뀐 색상 받기 */
+  function hookRemote(){
+    if(typeof window.applyRemoteSettings!=='function' || window.applyRemoteSettings._pbSb) return false;
+    var o0=window.applyRemoteSettings;
+    var nf=function(data){
+      var r=o0.apply(this, arguments);
+      try{
+        if(data && typeof data==='object'){
+          var full=data.hasOwnProperty('numParts') || data.hasOwnProperty('partColCounts');
+          if(data.hasOwnProperty('slotBg') || full){
+            var n={}, sb=data.slotBg; if(sb && typeof sb==='object') Object.keys(sb).forEach(function(k){ if(okColor(sb[k])) n[k]=sb[k]; });
+            if(JSON.stringify(n)!==JSON.stringify(get())){ save(n); css(true); }
+          }
+        }
+      }catch(e){}
+      return r;
+    };
+    nf._pbSb=1; window.applyRemoteSettings=nf; try{ applyRemoteSettings=nf; }catch(e){}
+    return true;
+  }
+  /* 열 밀기/당기기: 색상도 같은 규칙으로 이동 · 열 줄이기: 없어진 열 색상 정리 */
+  function shift(part, fn){
+    var o=get(), n={}, u={};
+    Object.keys(o).forEach(function(k){
+      var m=k.match(/^p(\d+)c(\d+)(r\d+)?$/); if(!m || +m[1]!==part){ n[k]=o[k]; return; }
+      var nc=fn(+m[2]); if(nc>0) n['p'+part+'c'+nc+(m[3]||'')]=o[k];
+    });
+    Object.keys(o).forEach(function(k){ if(n[k]===undefined) u['slotBg/'+k]=null; });
+    Object.keys(n).forEach(function(k){ if(o[k]!==n[k]) u['slotBg/'+k]=n[k]; });
+    save(n); css(true); push(u);
+  }
+  function hookCols(){
+    if(typeof window._colPush==='function' && !window._colPush._pbSb){
+      var op=window._colPush, np=function(part,col){ var before=(PART_COL_COUNTS[part-1]||0); var r=op.apply(this,arguments); try{ if((PART_COL_COUNTS[part-1]||0)===before+1) shift(part,function(c){ return c>=col?c+1:c; }); }catch(e){} return r; };
+      np._pbSb=1; window._colPush=np; try{ _colPush=np; }catch(e){}
+    }
+    if(typeof window._colPull==='function' && !window._colPull._pbSb){
+      var ol=window._colPull, nl=function(part,col){ var before=(PART_COL_COUNTS[part-1]||0); var r=ol.apply(this,arguments); try{ if((PART_COL_COUNTS[part-1]||0)===before-1){ var prev=col-1; shift(part,function(c){ return c===prev?0:(c>prev?c-1:c); }); } }catch(e){} return r; };
+      nl._pbSb=1; window._colPull=nl; try{ _colPull=nl; }catch(e){}
+    }
+    if(typeof window._pbPurgeColAttrs==='function' && !window._pbPurgeColAttrs._pbSb){
+      var og=window._pbPurgeColAttrs, ng=function(p,from){ var r=og.apply(this,arguments); try{ shift(+p,function(c){ return c>=from?0:c; }); }catch(e){} return r; };
+      ng._pbSb=1; window._pbPurgeColAttrs=ng; try{ _pbPurgeColAttrs=ng; }catch(e){}
+    }
+    /* 열 메뉴: 「🎨 이 열 색상」 반 나누기 */
+    if(typeof window._showColShiftMenu==='function' && !window._showColShiftMenu._pbSb){
+      var om=window._showColShiftMenu, nm=function(part,col,anchorEl){
+        var r=om.apply(this,arguments);
+        try{
+          var inp=document.getElementById('_colOneColorInp'), lab=inp&&inp.closest('label');
+          if(lab && !document.getElementById('_colSlotColorInp')){
+            for(var i=0;i<lab.childNodes.length;i++){ var nd=lab.childNodes[i]; if(nd.nodeType===3 && /이 열 색상/.test(nd.nodeValue)) nd.nodeValue=nd.nodeValue.replace('이 열 색상','열 색상'); }
+            lab.title='열 이름칸(아래 열번호 칸) 색상';
+            lab.style.whiteSpace='nowrap'; lab.style.paddingLeft=lab.style.paddingRight='6px'; lab.style.gap='4px';
+            var l2=lab.cloneNode(false); l2.style.background='#0E7490'; l2.title='이 열의 모든 주차칸 바탕색';
+            l2.appendChild(document.createTextNode('🎨 슬롯 색상'));
+            var i2=document.createElement('input'); i2.type='color'; i2.id='_colSlotColorInp'; i2.style.cssText=inp.style.cssText||'position:absolute;inset:0;opacity:0;cursor:pointer;';
+            var cur=get()['p'+part+'c'+col]; i2.value=okColor(cur)&&cur.length===7?cur:'#FFF7D6';
+            i2.oninput=function(){ window._pbSetColSlotBg(part,col,this.value); };
+            i2.onchange=function(){ try{ _closeColShiftMenu(); }catch(e){} };
+            l2.appendChild(i2); lab.parentNode.insertBefore(l2, lab.nextSibling);
+            var rb=document.getElementById('_colColorResetBtn');
+            if(rb){ var oc=rb.onclick; rb.title='열 이름칸 색 + 이 열의 슬롯 색을 원래대로'; rb.onclick=function(e){ try{ window._pbClearColSlotBg(part,col); }catch(x){} if(oc) return oc.call(this,e); }; }
+            try{   /* 메뉴가 넓어졌으면 화면 안으로 다시 맞춤 */
+              var m=lab.closest('div[style*="position:fixed"],div[style*="position: fixed"]')||lab.parentNode.parentNode;
+              var rr=m.getBoundingClientRect(); if(rr.right>window.innerWidth-6) m.style.left=Math.max(6, window.innerWidth-rr.width-6)+'px';
+            }catch(e){}
+          }
+        }catch(e){}
+        return r;
+      };
+      nm._pbSb=1; window._showColShiftMenu=nm; try{ _showColShiftMenu=nm; }catch(e){}
+    }
+  }
+  /* 빠른 메뉴(주차칸 오른쪽 마우스): 「🎨 이 칸 색상」 */
+  var qIdx=-1;
+  document.addEventListener('contextmenu', function(e){
+    try{
+      var s=e.target.closest?e.target.closest('.slot'):null; if(!s) return;
+      var menu=document.getElementById('quickStatusMenu'); if(!menu || menu.style.display!=='block') return;
+      qIdx=(typeof _slotIdxOf==='function')?_slotIdxOf(s):-1;
+      var ft=document.getElementById('pbQsColorRow');
+      if(!ft){
+        ft=document.createElement('div'); ft.id='pbQsColorRow';
+        ft.style.cssText='display:flex;gap:6px;align-items:stretch;border-top:1px solid #F1F5F9;margin-top:4px;padding-top:6px;';
+        ft.innerHTML='<label style="flex:1;position:relative;display:flex;align-items:center;gap:6px;padding:10px 12px;border-radius:8px;background:#ECFEFF;color:#0E7490;font-size:14px;font-weight:900;cursor:pointer;white-space:nowrap;">🎨 이 칸 색상<span id="pbQsSw" style="margin-left:auto;width:18px;height:18px;border-radius:5px;border:1.5px solid #CBD5E1;background:#fff;"></span><input type="color" id="pbQsColorInp" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:none;padding:0;"></label>'
+          +'<button type="button" id="pbQsColorReset" title="이 칸 색상 원래대로" style="flex:0 0 auto;border:none;border-radius:8px;background:#F1F5F9;color:#475569;font-size:13px;font-weight:900;padding:0 10px;cursor:pointer;font-family:inherit;">↺</button>';
+        menu.appendChild(ft);
+        var inp=ft.querySelector('#pbQsColorInp');
+        inp.addEventListener('click', function(ev){ ev.stopPropagation(); });
+        inp.addEventListener('input', function(){ var c=coordOfIdx(qIdx); if(!c) return; window._pbSetOneSlotBg(c.p,c.c,c.r,this.value); var sw=document.getElementById('pbQsSw'); if(sw) sw.style.background=this.value; });
+        inp.addEventListener('change', function(){ menu.style.display='none'; });
+        ft.querySelector('#pbQsColorReset').addEventListener('click', function(ev){ ev.stopPropagation(); var c=coordOfIdx(qIdx); if(c) window._pbSetOneSlotBg(c.p,c.c,c.r,null); menu.style.display='none'; });
+      }
+      var c=coordOfIdx(qIdx), o=get(), cur=c?(o['p'+c.p+'c'+c.c+'r'+c.r]||o['p'+c.p+'c'+c.c]||''):'';
+      var ip=document.getElementById('pbQsColorInp'); if(ip) ip.value=okColor(cur)&&cur.length===7?cur:'#FFF7D6';
+      var sw=document.getElementById('pbQsSw'); if(sw) sw.style.background=cur||'#fff';
+      try{ var mr=menu.getBoundingClientRect(); if(mr.bottom>window.innerHeight-8) menu.style.top=Math.max(8, window.innerHeight-mr.height-8)+'px'; }catch(x){}
+    }catch(x){}
+  });
+  function init(){ hookRemote(); hookCols(); css(true); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init); else init();
+  window.addEventListener('load', function(){ init(); });
+  setInterval(function(){ if(!window.applyRemoteSettings || !window.applyRemoteSettings._pbSb) hookRemote(); css(false); }, 2000);
+})();
+</script>
 </body>
 </html>
