@@ -30492,8 +30492,12 @@ window._ecLeftTxt=function(ms){
    · 「색 초기화」(열 메뉴)는 열 이름칸 색 + 이 열의 슬롯 색(열 전체·한 칸)을 함께 원래대로 */
 (function(){
   var LS='pb_slot_bg';
-  function get(){ try{ var o=JSON.parse(localStorage.getItem(LS)||'{}'); return (o && typeof o==='object')?o:{}; }catch(e){ return {}; } }
-  function save(o){ try{ localStorage.setItem(LS, JSON.stringify(o)); }catch(e){} }
+  /* ★(2026-12-11f) 슬롯 색상: 화면 기준값을 메모리에 두어 다른 탭(예전 버전)이 덮어써도 안 되돌아가게
+     같은 PC의 다른 탭·다른 파일(예전 버전 현황판)이 같은 저장공간(pb_slot_bg)을 예전 방식으로 덮어쓰면
+     2초마다 다시 칠할 때 그 값을 읽어 「↺ 원래색」이 다시 색으로 돌아갔음 → 화면은 메모리 값 기준, 저장공간은 다음 실행용 */
+  var _mem=null;
+  function get(){ if(_mem===null){ try{ var o=JSON.parse(localStorage.getItem(LS)||'{}'); _mem=(o && typeof o==='object')?o:{}; }catch(e){ _mem={}; } } try{ return JSON.parse(JSON.stringify(_mem)); }catch(e){ return {}; } }
+  function save(o){ try{ _mem=JSON.parse(JSON.stringify(o||{})); }catch(e){ _mem={}; } try{ localStorage.setItem(LS, JSON.stringify(o)); }catch(e){} }
   function okColor(v){ return typeof v==='string' && /^#[0-9a-fA-F]{3,8}$/.test(v); }
   function push(upd){ try{ if(Object.keys(upd).length && typeof pushSettings==='function') pushSettings(upd); }catch(e){} }
   var sig='';
@@ -30504,14 +30508,18 @@ window._ecLeftTxt=function(ms){
       var map={};
       function put(p,c,r,col){ var cols=cc[p-1], rows=rc[p-1]; if(!(cols>0) || !(rows>0) || c<1 || c>cols || r<1 || r>rows || offs[p-1]==null) return; map[offs[p-1]+(r-1)*cols+(c-1)]=col; }
       Object.keys(o).forEach(function(k){ var m=k.match(/^p(\d+)c(\d+)$/); if(!m || !okColor(o[k])) return; var p=+m[1], c=+m[2], rows=rc[p-1]||0; for(var r=1;r<=rows;r++) put(p,c,r,o[k]); });
-      Object.keys(o).forEach(function(k){ var m=k.match(/^p(\d+)c(\d+)r(\d+)$/); if(!m || !okColor(o[k])) return; put(+m[1],+m[2],+m[3],o[k]); });   /* 한 칸 색상이 우선 */
-      var t=''; Object.keys(map).forEach(function(i){ t+='#slot_'+i+'{background-color:'+map[i]+';}\n'; });
+      Object.keys(o).forEach(function(k){ var m=k.match(/^p(\d+)c(\d+)r(\d+)$/); if(!m) return; if(o[k]==='none'){ put(+m[1],+m[2],+m[3],'none'); return; } if(!okColor(o[k])) return; put(+m[1],+m[2],+m[3],o[k]); });   /* ★(2026-12-11d) 열 슬롯색이 있어도 한 칸만 원래색으로: 'none' = 이 칸은 열 슬롯색을 쓰지 않고 원래색 */   /* 한 칸 색상이 우선 */
+      var t=''; Object.keys(map).forEach(function(i){ if(map[i]==='none') return; t+='#slot_'+i+'{background-color:'+map[i]+';background-image:none;}\n';   /* ★(2026-12-11b) 슬롯 색상: 차량 있는 칸(그라데이션 바탕)도 적용: 프리미엄 화면은 차량 칸 바탕이 그라데이션 그림이라 색이 그 아래에 가려졌음 */ });
       var el=document.getElementById('pbSlotBgCss'); if(!el){ el=document.createElement('style'); el.id='pbSlotBgCss'; document.head.appendChild(el); }
       if(el.textContent!==t) el.textContent=t;
     }catch(e){}
   }
-  window._pbSlotBgApply=function(){ css(true); };
-  function setKey(k,v){ var o=get(), u={}; if(okColor(v)){ o[k]=v; u['slotBg/'+k]=v; } else { if(o[k]===undefined) return; delete o[k]; u['slotBg/'+k]=null; } save(o); css(true); push(u); }
+  window._pbSlotBgApply=function(){ _mem=null; css(true); };   /* 행 삭제 정리 등 저장공간을 직접 고친 뒤 다시 읽기 */
+  /* ★(2026-12-11c) 슬롯 색상 서버 저장 묶어 보내기: 색 고르는 창에서 끌며 고르는 동안 매번 서버에 쓰지 않고, 화면·이 기기엔 바로 반영 → 손을 뗀 뒤 0.5초에 마지막 색만 서버 저장 */
+  var _pend={}, _pt=null;
+  function flush(){ clearTimeout(_pt); _pt=null; var u=_pend; _pend={}; push(u); }
+  window.addEventListener('pagehide', flush); window.addEventListener('beforeunload', flush);
+  function setKey(k,v){ var o=get(); if(okColor(v) || (v==='none' && /r\d+$/.test(k))){ o[k]=v; _pend['slotBg/'+k]=v; } else { if(o[k]===undefined) return; delete o[k]; _pend['slotBg/'+k]=null; } save(o); css(true); clearTimeout(_pt); _pt=setTimeout(flush, 500); }
   window._pbSetColSlotBg=function(p,c,v){ setKey('p'+p+'c'+c, v); };
   window._pbSetOneSlotBg=function(p,c,r,v){ setKey('p'+p+'c'+c+'r'+r, v); };
   window._pbClearColSlotBg=function(p,c){
@@ -30529,8 +30537,8 @@ window._ecLeftTxt=function(ms){
       try{
         if(data && typeof data==='object'){
           var full=data.hasOwnProperty('numParts') || data.hasOwnProperty('partColCounts');
-          if(data.hasOwnProperty('slotBg') || full){
-            var n={}, sb=data.slotBg; if(sb && typeof sb==='object') Object.keys(sb).forEach(function(k){ if(okColor(sb[k])) n[k]=sb[k]; });
+          if((data.hasOwnProperty('slotBg') || full) && !Object.keys(_pend).length){   /* 서버로 보낼 색이 남아 있는 동안은 예전 값으로 되돌리지 않음 */
+            var n={}, sb=data.slotBg; if(sb && typeof sb==='object') Object.keys(sb).forEach(function(k){ if(okColor(sb[k]) || (sb[k]==='none' && /r\d+$/.test(k))) n[k]=sb[k]; });
             if(JSON.stringify(n)!==JSON.stringify(get())){ save(n); css(true); }
           }
         }
@@ -30582,7 +30590,13 @@ window._ecLeftTxt=function(ms){
             i2.onchange=function(){ try{ _closeColShiftMenu(); }catch(e){} };
             l2.appendChild(i2); lab.parentNode.insertBefore(l2, lab.nextSibling);
             var rb=document.getElementById('_colColorResetBtn');
-            if(rb){ var oc=rb.onclick; rb.title='열 이름칸 색 + 이 열의 슬롯 색을 원래대로'; rb.onclick=function(e){ try{ window._pbClearColSlotBg(part,col); }catch(x){} if(oc) return oc.call(this,e); }; }
+            /* ★(2026-12-11e) 색 초기화=열 이름칸만 · 슬롯색 초기화 따로: 「색 초기화」는 원래대로 열 이름칸 색만 · 슬롯 색은 아래 「🎨 슬롯색 초기화」로 따로 */
+            if(rb){ rb.title='열 이름칸 색만 원래대로'; }
+            var _row=lab.parentNode, _r2=document.createElement('div'); _r2.style.cssText='display:flex;gap:8px;margin-top:6px;';
+            var _sb=document.createElement('button'); _sb.type='button'; _sb.id='_colSlotResetBtn'; _sb.textContent='🎨 슬롯색 초기화 (이 열 주차칸 원래색)'; _sb.title='이 열 주차칸의 슬롯 색(열 전체·한 칸 모두)을 원래대로';
+            _sb.style.cssText='flex:1;padding:8px;background:#155E75;color:#fff;border:none;border-radius:9px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;';
+            _sb.onclick=function(){ try{ window._pbClearColSlotBg(part,col); }catch(x){} try{ _closeColShiftMenu(); }catch(x){} };
+            _r2.appendChild(_sb); if(_row && _row.parentNode) _row.parentNode.insertBefore(_r2, _row.nextSibling);
             try{   /* 메뉴가 넓어졌으면 화면 안으로 다시 맞춤 */
               var m=lab.closest('div[style*="position:fixed"],div[style*="position: fixed"]')||lab.parentNode.parentNode;
               var rr=m.getBoundingClientRect(); if(rr.right>window.innerWidth-6) m.style.left=Math.max(6, window.innerWidth-rr.width-6)+'px';
@@ -30612,9 +30626,9 @@ window._ecLeftTxt=function(ms){
         inp.addEventListener('click', function(ev){ ev.stopPropagation(); });
         inp.addEventListener('input', function(){ var c=coordOfIdx(qIdx); if(!c) return; window._pbSetOneSlotBg(c.p,c.c,c.r,this.value); var sw=document.getElementById('pbQsSw'); if(sw) sw.style.background=this.value; });
         inp.addEventListener('change', function(){ menu.style.display='none'; });
-        ft.querySelector('#pbQsColorReset').addEventListener('click', function(ev){ ev.stopPropagation(); var c=coordOfIdx(qIdx); if(c) window._pbSetOneSlotBg(c.p,c.c,c.r,null); menu.style.display='none'; });
+        ft.querySelector('#pbQsColorReset').addEventListener('click', function(ev){ ev.stopPropagation(); var c=coordOfIdx(qIdx); if(c){ var _o=get(); window._pbSetOneSlotBg(c.p,c.c,c.r, okColor(_o['p'+c.p+'c'+c.c]) ? 'none' : null); } menu.style.display='none';   /* 열 슬롯색이 있으면 이 칸만 원래색(예외)으로 */ });
       }
-      var c=coordOfIdx(qIdx), o=get(), cur=c?(o['p'+c.p+'c'+c.c+'r'+c.r]||o['p'+c.p+'c'+c.c]||''):'';
+      var c=coordOfIdx(qIdx), o=get(), cur=c?(o['p'+c.p+'c'+c.c+'r'+c.r]||o['p'+c.p+'c'+c.c]||''):''; if(cur==='none') cur='';
       var ip=document.getElementById('pbQsColorInp'); if(ip) ip.value=okColor(cur)&&cur.length===7?cur:'#FFF7D6';
       var sw=document.getElementById('pbQsSw'); if(sw) sw.style.background=cur||'#fff';
       try{ var mr=menu.getBoundingClientRect(); if(mr.bottom>window.innerHeight-8) menu.style.top=Math.max(8, window.innerHeight-mr.height-8)+'px'; }catch(x){}
@@ -30624,6 +30638,30 @@ window._ecLeftTxt=function(ms){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init); else init();
   window.addEventListener('load', function(){ init(); });
   setInterval(function(){ if(!window.applyRemoteSettings || !window.applyRemoteSettings._pbSb) hookRemote(); css(false); }, 2000);
+})();
+</script>
+<script>/* ★(2026-12-11) 슬롯 색상: 행 삭제 때 없어진 행 색상 정리
+   마지막 행(－)을 지우면 그 행 칸의 「이 칸 색상」도 같이 지움 → 나중에 행을 다시 늘려도 예전 색이 되살아나지 않음
+   (열 삭제·열 당기기는 이미 같이 정리됨 · 슬롯 색상은 차량 데이터가 아니라서 「데이터가 있습니다」 확인창과는 관계 없음) */
+(function(){
+  function hook(){
+    if(typeof window._doRemovePartRow!=='function' || window._doRemovePartRow._pbSb) return;
+    var o=window._doRemovePartRow, n=function(pNum){
+      var before=PART_ROW_COUNTS[pNum-1]; var r=o.apply(this, arguments);
+      try{
+        var now=PART_ROW_COUNTS[pNum-1];
+        if(now<before){
+          var s={}; try{ s=JSON.parse(localStorage.getItem('pb_slot_bg')||'{}')||{}; }catch(e){}
+          var u={}, ch=false;
+          Object.keys(s).forEach(function(k){ var m=k.match(/^p(\d+)c(\d+)r(\d+)$/); if(m && +m[1]===+pNum && +m[3]>now){ delete s[k]; u['slotBg/'+k]=null; ch=true; } });
+          if(ch){ localStorage.setItem('pb_slot_bg', JSON.stringify(s)); if(window._pbSlotBgApply) window._pbSlotBgApply(); if(typeof pushSettings==='function') pushSettings(u); }
+        }
+      }catch(e){}
+      return r;
+    };
+    n._pbSb=1; window._doRemovePartRow=n; try{ _doRemovePartRow=n; }catch(e){}
+  }
+  hook(); window.addEventListener('load', hook);
 })();
 </script>
 </body>
