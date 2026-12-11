@@ -2874,7 +2874,7 @@ html.pb-mon-early.pb-mon-wait::before{content:'';position:fixed;inset:0;z-index:
     </div>
     <div>
       <div class="memo-edit-label">📝 문구 / 업체 상호 (최대 50자 — 로고를 넣으면 로고 아래에 표시)</div>
-      <input class="memo-edit-input" id="promoEditText" type="text" placeholder="제휴점 문구 입력" maxlength="50"
+      <input class="memo-edit-input" id="promoEditText" type="text" placeholder="비워 두면 기본 문구(📍수원skv1모터스)가 표시됩니다" maxlength="50"
              onkeydown="if(event.key==='Enter')savePromoEdit()" />
     </div>
     <div>
@@ -16899,7 +16899,7 @@ function applyRemoteSettings(data){
       localStorage.setItem(LS_COL_NAMES, JSON.stringify(_merged));
       renderColHeaders();
       /* ★ 다른 기기에서 변경된 경우에만 알림 (로컬 편집 후 500ms 이내는 무시) */
-      if(Date.now() - _localColEditTs > 500){
+      if(Date.now() - _localColEditTs > 500 && JSON.stringify(_merged)!==JSON.stringify(_localNames)){   /* ★(2026-12-11) 열이름 알림은 실제로 바뀐 경우만: 설정(제휴점 문구 등)을 저장할 때마다 열 이름이 그대로인데도 알림이 뜨던 문제 */
         showAlert('🔄 다른 기기에서 열 이름이 업데이트됐습니다');
         setTimeout(hideAlert, 2000);
       }
@@ -30441,6 +30441,47 @@ window._ecLeftTxt=function(ms){
     var now=Date.now();
     for(var i=0;i<l.length;i++){ var ts=+l[i].getAttribute('data-ts'); if(ts) l[i].textContent=window._ecLeftTxt(ts-now); }
   }, 1000);
+})();
+</script>
+<style>/* ★(2026-12-11) 제휴점 문구 글씨크기 설정이 로고 있을 때도 적용
+   로고가 있으면 헤더 제휴점 문구가 14px로 고정(!important)돼서 「글씨 크기」를 바꿔도 그대로였음
+   → 설정한 크기로 표시하고, 가운데 제목(한결모터스주차현황판)에 닿을 만큼 길면 그 앞까지만 자동으로 줄임 (폭 1100px 이하 태블릿·휴대폰은 지금처럼 자동 크기) */
+@media (min-width:1101px){ html.pb-logocol body .header.pb-has-logo .h-promo-outer .h-promo{font-size:var(--pbFitFs,var(--pbFitFs2,var(--pbPromoFs,14px))) !important;line-height:1.15 !important;} }
+</style>
+<script>/* ★(2026-12-11) 제휴점 문구 글씨크기 설정이 로고 있을 때도 적용 */
+(function(){
+  var last='', t=null;
+  function run(){
+    try{
+      var pe=document.getElementById('hPromoText'); if(!pe) return;
+      var u=parseFloat(pe.style.fontSize); if(!(u>0)){ u=parseInt(localStorage.getItem('pb_promo_fs'),10)||20; }
+      if(pe.style.getPropertyValue('--pbPromoFs')!==u+'px') pe.style.setProperty('--pbPromoFs', u+'px');
+      var h=document.documentElement, hdr=pe.closest('.header');
+      var mine=h.classList.contains('pb-logocol') && hdr && hdr.classList.contains('pb-has-logo') && window.innerWidth>1100;
+      var ca=hdr?hdr.querySelector('.h-center-abs'):null, pr=pe.getBoundingClientRect(), avail=540;
+      var caAbs=!!(ca && ca.offsetWidth && /absolute|fixed/.test(getComputedStyle(ca).position));
+      if(caAbs){ var cr=ca.getBoundingClientRect(); if(cr.top<pr.bottom && cr.bottom>pr.top && cr.left>pr.left) avail=Math.min(avail, cr.left-pr.left-12); }   /* 같은 줄 가운데 제목(고정 위치) 앞까지 */
+      var row=pe.closest('.h-row1')||pe.parentElement;
+      avail=Math.max(60, Math.floor(avail));
+      var key=(mine?1:0)+'|'+u+'|'+pe.textContent+'|'+avail+'|'+window.innerWidth;
+      if(key===last) return;
+      pe.style.removeProperty('--pbFitFs2');
+      if(!mine || !pe.offsetWidth){ last=key; return; }
+      var tw=function(){ try{ var r=document.createRange(); r.selectNodeContents(pe); return r.getBoundingClientRect().width; }catch(e){ return pe.scrollWidth; } };
+      var ovl=function(){ if(!ca || !ca.offsetWidth) return false; var a=pe.getBoundingClientRect(), c=ca.getBoundingClientRect(); return a.right>c.left-6 && a.left<c.right && a.bottom>c.top && a.top<c.bottom; };   /* 가운데 제목과 겹침 */
+      var fs=u, n=0;
+      while((tw()>avail || pe.scrollWidth>pe.clientWidth+1 || (row && row.scrollWidth>row.clientWidth+1) || ovl()) && fs>8 && n<90){ fs-=0.5; n++; pe.style.setProperty('--pbFitFs2', fs+'px'); }
+      pr=pe.getBoundingClientRect(); avail=540;
+      if(caAbs){ var cr2=ca.getBoundingClientRect(); if(cr2.top<pr.bottom && cr2.bottom>pr.top && cr2.left>pr.left) avail=Math.min(avail, cr2.left-pr.left-12); }
+      last=(mine?1:0)+'|'+u+'|'+pe.textContent+'|'+Math.max(60,Math.floor(avail))+'|'+window.innerWidth;
+    }catch(e){}
+  }
+  function later(ms){ clearTimeout(t); t=setTimeout(run, ms||200); }
+  window.addEventListener('resize', function(){ later(300); });
+  window.addEventListener('load', function(){ later(500); });
+  setTimeout(run, 1200); setTimeout(run, 3000); setInterval(run, 3000);
+  var go=function(){ var pe=document.getElementById('hPromoText'); if(!pe) return; try{ new MutationObserver(function(){ later(200); }).observe(pe,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['style']}); }catch(e){} run(); };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
 </script>
 </body>
