@@ -11055,7 +11055,7 @@ function _encarPopup(){
   var rows=list.map(function(x){
     var m=Math.round(x.dm), left = m>0 ? (m+'분 남음') : (m===0 ? '지금' : (-m+'분 지남'));
     return '<div style="border:2px solid #FCA5A5;background:#FEF2F2;border-radius:14px;padding:12px;margin-bottom:10px;">'
-      +'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;"><div style="font-size:26px;font-weight:900;color:#1E293B;">'+esc2(x.car)+'</div><div style="font-size:13px;font-weight:900;color:'+(m<0?'#B91C1C':'#DC2626')+';white-space:nowrap;">⏰ '+left+'</div></div>'
+      +'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;"><div style="font-size:26px;font-weight:900;color:#1E293B;">'+esc2(x.car)+'</div><div style="font-size:13px;font-weight:900;color:'+(m<0?'#B91C1C':'#DC2626')+';white-space:nowrap;">⏰ <span class="ec-left" data-ts="'+(Date.now()+x.dm*60000)+'">'+(window._ecLeftTxt?window._ecLeftTxt(x.dm*60000):left)+'</span></div></div>'
       +'<div style="font-size:13px;font-weight:800;color:#475569;margin-top:4px;">🔑 키번호 '+esc2(x.num||'-')+(x.owner?' · 👤 '+esc2(x.owner):'')+'</div>'
       +'<div style="font-size:13px;font-weight:800;color:#475569;">📅 예약 '+esc2(x.when)+'</div>'
       +'<button type="button" onclick="_encarPopupDone('+x.i+')" style="margin-top:8px;width:100%;padding:11px;border:none;border-radius:10px;background:#10B981;color:#fff;font-size:15px;font-weight:900;cursor:pointer;font-family:inherit;">✅ 사진완료</button></div>';
@@ -29694,8 +29694,8 @@ html.pb-mon #pbMonExit{display:block;}
     var kn=''; try{ if(gi>=0){ kn=String(getSlots()[gi].num==null?'':getSlots()[gi].num).trim(); if(kn==='0') kn=''; } }catch(e){}
     var html=gi>=0?mapHtml(gi, car):'';
     _monBusy=true;
-    document.getElementById('pbMonHead').textContent='🔑 '+car+' 키불출'+(kn?'  ·  키번호 '+kn:'')+(html?'':'  ·  현황판에 등록된 칸 없음');
-    box.innerHTML=html; box.style.display=html?'':'none'; if(!html) document.getElementById('pbMonQr').innerHTML='';
+    document.getElementById('pbMonHead').textContent='🔑 '+car+' 키불출'+(kn?'  ·  키번호 '+kn:'')+'';
+    box.innerHTML=html||(window._pbMonNoSlotHtml?window._pbMonNoSlotHtml(car):''); box.style.display=(html||window._pbMonNoSlotHtml)?'':'none'; if(!html) document.getElementById('pbMonQr').innerHTML=''; /* ★(2026-12-11) 모니터·공유화면: 현황판에 없는 차량 안내: 빈 화면 대신 안내 카드 · 저장 버튼 숨김 · 공유화면은 등록되면 자동 표시 */ try{ var _sv=document.getElementById('pbMonSave'); if(_sv) _sv.style.display=html?'':'none'; }catch(e){} try{ clearInterval(window._pbNoSlotT); if(!html && document.documentElement.classList.contains('pb-mon-car')){ window._pbNoSlotT=setInterval(function(){ try{ if(findIdx(car)>=0){ clearInterval(window._pbNoSlotT); monShow(entry); } }catch(e){} }, 4000); } }catch(e){}
     document.getElementById('pbMonIdle').style.display='none';
     document.getElementById('pbMonShow').style.display='flex';
     if(html){
@@ -29757,7 +29757,8 @@ html.pb-mon #pbMonExit{display:block;}
       (function wait(){
         var el=Date.now()-t0, found=false; try{ found=findIdx(mc)>=0; }catch(e){}
         var synced=!!window._fbSyncDone || el>8000;
-        if((found && synced) || el>20000){ try{ monQueue({car:mc, id:(q.get('eid')||''), _monAt:Date.now()}); }catch(e){} return; }
+        if(window._fbSyncDone && !wait._sa) wait._sa=Date.now(); /* ★(2026-12-11) 모니터·공유화면: 현황판에 없는 차량 안내: 동기화가 끝났는데 현황판에 없으면 20초 대신 2.5초 뒤 안내 표시 */
+        if((found && synced) || (wait._sa && Date.now()-wait._sa>2500) || el>20000){ try{ monQueue({car:mc, id:(q.get('eid')||''), _monAt:Date.now()}); }catch(e){} return; }
         setTimeout(wait, 200);
       })();
     })();
@@ -30096,6 +30097,7 @@ html.pb-mon #pbMonExit{display:block;}
         }
       }catch(e){}
       var sc=3;
+      try{ if(window._pbFitHdr) window._pbFitHdr(box); }catch(e){} /* ★(2026-12-10) 열번호 글자 칸에 맞춰 자동 축소 */
       window.html2canvas(box, {backgroundColor:'#0F172A', scale:sc, useCORS:true, logging:false}).then(function(cv){
         try{ box.remove(); }catch(e){}
         try{
@@ -30384,6 +30386,61 @@ html.pb-mon-car #pbMonShow .pbcar-qr{position:absolute;left:0;top:0;cursor:zoom-
     try{ var b=document.getElementById('pbMonExit'); if(b) b.textContent='✕ 모니터 닫기'; }catch(e){}
   }
   setup(); window.addEventListener('load', setup);
+})();
+</script>
+<script>/* ★(2026-12-10) 열번호 글자 칸에 맞춰 자동 축소
+   모니터·공유 약도 화면에서 열번호(220-10 등)가 칸보다 길면 뒷글자가 옆 통로 칸에 가려 잘려 보였음
+   → 칸 폭보다 긴 열번호만 글자 크기를 줄여 한 칸 안에 다 보이게 (짧은 열번호는 그대로) · 화면 저장 그림에도 같은 처리 */
+(function(){
+  window._pbFitHdr=function(root){
+    try{
+      var hs=[].slice.call((root||document).querySelectorAll('.dpm-h')), mn=0, cut=[];
+      hs.forEach(function(el){ el.style.fontSize=''; el.style.paddingLeft=''; el.style.paddingRight=''; });
+      hs.forEach(function(el){
+        var cw=el.clientWidth; if(!cw || el.scrollWidth<=cw+1) return;
+        el.style.paddingLeft='1px'; el.style.paddingRight='1px';
+        var fs=parseFloat(getComputedStyle(el).fontSize)||10, i=0;
+        while(el.scrollWidth>el.clientWidth+1 && fs>5 && i<30){ fs=Math.max(5, fs*Math.min(0.97,(el.clientWidth-2)/el.scrollWidth)); el.style.fontSize=fs.toFixed(2)+'px'; i++; }
+        cut.push(el); if(!mn || fs<mn) mn=fs;
+      });
+      /* 열번호 글자 크기를 한 표 안에서 같게 (가장 작게 줄인 크기에 맞춤) */
+      if(mn) hs.forEach(function(el){ el.style.fontSize=mn.toFixed(2)+'px'; el.style.paddingLeft='1px'; el.style.paddingRight='1px'; });
+    }catch(e){}
+  };
+  if(!/[?&]monitor=1(&|$)/.test(location.search)) return;
+  var tmr=null; function run(){ clearTimeout(tmr); tmr=setTimeout(function(){ var m=document.getElementById('pbMonMap'); if(m) window._pbFitHdr(m); }, 120); }
+  var go=function(){ var m=document.getElementById('pbMonMap'); if(!m){ setTimeout(go,300); return; } try{ new MutationObserver(run).observe(m,{childList:true}); }catch(e){} run(); };
+  go(); window.addEventListener('resize', function(){ run(); setTimeout(run, 500); });
+})();
+</script>
+<script>/* ★(2026-12-11) 모니터·공유화면: 현황판에 없는 차량 안내
+   현황판에 칸이 없는 차량을 키불출하면 모니터·텔레그램/ntfy 공유화면에 제목줄만 보이고 나머지가 빈 화면이었음
+   → 안내 카드 표시. 공유화면(차량지정)은 나중에 현황판에 등록되면 4초 안에 자동으로 주차위치로 바뀜 */
+window._pbMonNoSlotHtml=function(car){
+  var c=String(car||'').replace(/[<>&"']/g,''), isCar=document.documentElement.classList.contains('pb-mon-car');
+  return '<div class="pb-noslot" style="margin:24px auto;max-width:560px;background:#FFFFFF;border-radius:18px;padding:28px 22px;text-align:center;color:#0F172A;box-shadow:0 8px 28px rgba(0,0,0,.25);">'
+    +'<div style="font-size:46px;line-height:1;">🅿️</div>'
+    +'<div style="font-size:21px;font-weight:900;margin:12px 0 8px;">주차현황판에 등록되지 않은 차량입니다</div>'
+    +'<div style="font-size:15px;color:#475569;line-height:1.65;">차량번호 <b style="color:#0F172A;">'+c+'</b> 의 주차 위치가 현황판에 없습니다.<br>'
+    +(isCar?'현황판에 등록되면 이 화면에 <b style="color:#0F172A;">자동으로</b> 표시됩니다.':'현황판에 차량 위치를 등록해 주세요.')+'</div></div>';
+};
+</script>
+<script>/* ★(2026-12-11) 엔카예약 팝업 남은시간 초 단위 실시간
+   예약 알림 팝업의 「N분 남음」은 팝업이 뜬 순간 한 번만 계산된 값이라, 기기마다 팝업이 뜬 시각이 다르면 숫자가 달랐음
+   → 예약시각 기준으로 1초마다 다시 계산해 「14분 05초 남음」처럼 초까지 실시간 표시 (모든 기기가 같은 값, 기기 시계가 맞다면) */
+window._ecLeftTxt=function(ms){
+  var s=Math.round(ms/1000), a=Math.abs(s), m=Math.floor(a/60), sec=a%60;
+  if(a<1) return '지금';
+  var t=(m>0?m+'분 ':'')+(m>0&&sec<10?'0':'')+sec+'초';
+  return s>0 ? t+' 남음' : t+' 지남';
+};
+(function(){
+  setInterval(function(){
+    var ov=document.getElementById('encarDueOv'); if(!ov) return;
+    var l=ov.querySelectorAll('.ec-left'); if(!l.length) return;
+    var now=Date.now();
+    for(var i=0;i<l.length;i++){ var ts=+l[i].getAttribute('data-ts'); if(ts) l[i].textContent=window._ecLeftTxt(ts-now); }
+  }, 1000);
 })();
 </script>
 </body>
