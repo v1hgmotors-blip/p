@@ -30664,5 +30664,78 @@ window._ecLeftTxt=function(ms){
   hook(); window.addEventListener('load', hook);
 })();
 </script>
+<script>/* ★(2026-12-15) 응답지연 기록기 (Ctrl+Shift+D)
+   현황판이 멈칫하는 원인을 찾기 위한 기록기 — 화면에는 아무것도 안 보이고 기록만 함 (CPU 부담 거의 없음)
+   · 0.25초 이상 멈춘 순간(긴 작업), 클릭·키 입력 후 화면 반응이 0.3초 이상 걸린 순간,
+     서버에서 받은 칸·설정 처리, 전체 다시 그리기가 0.15초 이상 걸린 순간을 최근 60개까지 이 기기에 저장
+   · 보기: Ctrl+Shift+D (또는 주소 끝에 ?lag=1) → 목록 창 · 「복사」 버튼으로 내용 복사해 보내주시면 원인 분석 가능 */
+(function(){
+  var KEY='pb_lag_log', log=[], lastAct='', lastActT=0;
+  try{ log=JSON.parse(localStorage.getItem(KEY)||'[]')||[]; }catch(e){ log=[]; }
+  var dirty=false;
+  function now(){ var d=new Date(); function p(n){ return (n<10?'0':'')+n; } return (d.getMonth()+1)+'/'+d.getDate()+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); }
+  function add(kind, ms, info){
+    try{
+      var act=(Date.now()-lastActT<3000)?lastAct:'';
+      log.push({t:now(), k:kind, ms:Math.round(ms), i:String(info||'').slice(0,80), a:act});
+      if(log.length>60) log=log.slice(-60);
+      if(!dirty){ dirty=true; setTimeout(function(){ dirty=false; try{ localStorage.setItem(KEY, JSON.stringify(log)); }catch(e){} }, 3000); }
+      if(window._pbLagPanelOpen) render();
+    }catch(e){}
+  }
+  window._pbLagAdd=add;
+  function desc(el){
+    try{
+      if(!el || !el.closest) return '';
+      var s=el.closest('.slot'); if(s) return '칸 '+(s.id||'')+' '+((s.textContent||'').replace(/\s+/g,' ').trim().slice(0,12));
+      var b=el.closest('button,[onclick],label,a,input,select,textarea'); var x=b||el;
+      return (x.id?('#'+x.id+' '):'')+((x.textContent||x.value||x.placeholder||'').replace(/\s+/g,' ').trim().slice(0,20));
+    }catch(e){ return ''; }
+  }
+  ['pointerdown','keydown'].forEach(function(ev){ document.addEventListener(ev, function(e){ lastAct=(ev==='keydown'?'키 ':'클릭 ')+desc(e.target); lastActT=Date.now(); }, true); });
+  try{ new PerformanceObserver(function(l){ l.getEntries().forEach(function(e){ if(e.duration>=250) add('멈춤', e.duration, ''); }); }).observe({type:'longtask', buffered:false}); }catch(e){}
+  var seen={};
+  try{ new PerformanceObserver(function(l){ l.getEntries().forEach(function(e){ if(e.duration<300 || !/click|pointerdown|pointerup|keydown|keyup|mousedown|mouseup|input/.test(e.name)) return; var id='t'+Math.round(e.startTime/300); if(seen[id]) return; seen[id]=1; add('반응지연', e.duration, e.name+' '+desc(e.target)); }); }).observe({type:'event', durationThreshold:300, buffered:false}); }catch(e){}   /* 클릭 한 번(누름·뗌·클릭)은 1줄로 */
+  function wrap(name, label){
+    try{
+      var f=window[name]; if(typeof f!=='function' || f._pbLag) return;
+      var w=function(){ var t=performance.now(); try{ return f.apply(this, arguments); } finally{ var d=performance.now()-t; if(d>=150) add('처리', d, label); } };
+      w._pbLag=1; for(var k in f){ try{ w[k]=f[k]; }catch(e){} }
+      window[name]=w; try{ eval(name+'=w'); }catch(e){}
+    }catch(e){}
+  }
+  wrap('_applySlotSnapshot','서버 칸 데이터 받기'); wrap('applyRemoteSettings','서버 설정 받기'); wrap('buildGrid','전체 다시 그리기');
+  function render(){
+    var p=document.getElementById('pbLagPanel'); if(!p) return;
+    var rows=log.slice().reverse().map(function(x){ return '<tr><td>'+x.t+'</td><td>'+x.k+'</td><td style="text-align:right;font-weight:900;color:'+(x.ms>=1000?'#DC2626':'#B45309')+'">'+x.ms+'ms</td><td>'+(x.i||'')+'</td><td style="color:#475569">'+(x.a||'')+'</td></tr>'; }).join('');
+    p.querySelector('tbody').innerHTML=rows||'<tr><td colspan="5" style="padding:16px;text-align:center;color:#64748B">아직 기록이 없습니다 (멈칫하는 일이 없었음)</td></tr>';
+  }
+  function text(){ return navigator.userAgent+'\n'+log.map(function(x){ return [x.t,x.k,x.ms+'ms',x.i,x.a].join(' | '); }).join('\n'); }
+  function open(){
+    var p=document.getElementById('pbLagPanel');
+    if(!p){
+      p=document.createElement('div'); p.id='pbLagPanel';
+      p.style.cssText='position:fixed;right:12px;bottom:12px;z-index:2147483600;width:min(760px,96vw);max-height:70vh;display:flex;flex-direction:column;background:#fff;border:2px solid #1E3A8A;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.35);font:13px/1.45 sans-serif;color:#0F172A;';
+      p.innerHTML='<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #E2E8F0;"><b style="flex:1">⏱️ 응답지연 기록 (최근 60개)</b>'
+        +'<button type="button" data-a="copy" style="border:none;background:#1E3A8A;color:#fff;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer">복사</button>'
+        +'<button type="button" data-a="clear" style="border:none;background:#F1F5F9;color:#334155;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer">지우기</button>'
+        +'<button type="button" data-a="close" style="border:none;background:#F1F5F9;color:#334155;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer">닫기</button></div>'
+        +'<div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#F8FAFC;text-align:left"><th style="padding:6px">시각</th><th>종류</th><th style="text-align:right">시간</th><th>내용</th><th>직전 동작</th></tr></thead><tbody></tbody></table></div>';
+      p.addEventListener('click', function(e){
+        var a=e.target.getAttribute && e.target.getAttribute('data-a'); if(!a) return;
+        if(a==='close'){ p.style.display='none'; window._pbLagPanelOpen=false; }
+        else if(a==='clear'){ log=[]; try{ localStorage.setItem(KEY,'[]'); }catch(x){} render(); }
+        else if(a==='copy'){ var tx=text(); try{ navigator.clipboard.writeText(tx).then(function(){ e.target.textContent='복사됨 ✓'; }); }catch(x){ var ta=document.createElement('textarea'); ta.value=tx; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); e.target.textContent='복사됨 ✓'; }catch(y){} ta.remove(); } }
+      });
+      p.querySelectorAll('td,th').forEach(function(c){ c.style.padding='5px 6px'; });
+      document.body.appendChild(p);
+    }
+    p.style.display='flex'; window._pbLagPanelOpen=true; render();
+  }
+  window._pbLagOpen=open;
+  document.addEventListener('keydown', function(e){ if(e.ctrlKey && e.shiftKey && (e.key==='D' || e.key==='d')){ e.preventDefault(); var p=document.getElementById('pbLagPanel'); if(p && p.style.display!=='none'){ p.style.display='none'; window._pbLagPanelOpen=false; } else open(); } });
+  try{ if(/[?&]lag=1(&|$)/.test(location.search)) window.addEventListener('load', function(){ setTimeout(open, 800); }); }catch(e){}
+})();
+</script>
 </body>
 </html>
