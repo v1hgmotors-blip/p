@@ -30694,6 +30694,9 @@ window._ecLeftTxt=function(ms){
 (function(){
   var KEY='pb_lag_log', log=[], lastAct='', lastActT=0;
   try{ log=JSON.parse(localStorage.getItem(KEY)||'[]')||[]; }catch(e){ log=[]; }
+  /* ★(2026-12-15c) 기록기 입력값 비공개: 입력칸(전화번호·이름 등)에 친 내용은 기록하지 않음 · 예전 기록의 긴 숫자도 가림 */
+  function _mask(s){ return String(s||'').replace(/\d{5,}/g,'***'); }
+  try{ log.forEach(function(x){ if(x){ x.i=_mask(x.i); x.a=_mask(x.a); } }); localStorage.setItem(KEY, JSON.stringify(log)); }catch(e){}
   var dirty=false;
   function now(){ var d=new Date(); function p(n){ return (n<10?'0':'')+n; } return (d.getMonth()+1)+'/'+d.getDate()+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); }
   function add(kind, ms, info){
@@ -30711,7 +30714,8 @@ window._ecLeftTxt=function(ms){
       if(!el || !el.closest) return '';
       var s=el.closest('.slot'); if(s) return '칸 '+(s.id||'')+' '+((s.textContent||'').replace(/\s+/g,' ').trim().slice(0,12));
       var b=el.closest('button,[onclick],label,a,input,select,textarea'); var x=b||el;
-      return (x.id?('#'+x.id+' '):'')+((x.textContent||x.value||x.placeholder||'').replace(/\s+/g,' ').trim().slice(0,20));
+      if(/^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName||'')) return (x.id?('#'+x.id+' '):'')+'(입력칸)';
+      return _mask((x.id?('#'+x.id+' '):'')+((x.textContent||x.placeholder||'').replace(/\s+/g,' ').trim().slice(0,20)));
     }catch(e){ return ''; }
   }
   ['pointerdown','keydown'].forEach(function(ev){ document.addEventListener(ev, function(e){ lastAct=(ev==='keydown'?'키 ':'클릭 ')+desc(e.target); lastActT=Date.now(); }, true); });
@@ -30761,6 +30765,7 @@ window._ecLeftTxt=function(ms){
 </script>
 <script>/* ★(2026-12-15b) 색 고르는 창 아래 공간 (공용) */
 window._pbPickerRoom=function(menu, lab){
+  return;   /* ★(2026-12-15e) 메뉴 위로 올리기 원복: 색 고른 뒤 터치 막기(투명 막)로 대신함 → 메뉴는 원래 자리(열 이름 근처)에 그대로 */
   if(!menu || !lab) return;
   var NEED=330, r=lab.getBoundingClientRect(), vh=window.innerHeight;
   var short=r.bottom+NEED-vh; if(short<=0) return;
@@ -30770,6 +30775,36 @@ window._pbPickerRoom=function(menu, lab){
 document.addEventListener('contextmenu', function(){
   setTimeout(function(){ try{ var m=document.getElementById('quickStatusMenu'), L=document.querySelector('#pbQsColorRow label'); if(m && L && m.style.display==='block') window._pbPickerRoom(m, L); }catch(x){} }, 30);
 });
+</script>
+<script>/* ★(2026-12-15d) 색 고른 뒤 터치 막기
+   열 색상·슬롯 색상·이 칸 색상의 색 고르는 창(크롬 창)을 닫으려고 화면을 누르면, 그 누름이 아래 주차칸·버튼에까지 전달되어
+   다른 창이 열리던 문제 → 색 고르는 창이 열려 있는 동안 화면 전체에 투명 막을 깔아, 창을 닫는 그 한 번의 누름은 아무 동작도 안 하게 */
+(function(){
+  var sh=null, offT=0;
+  var TYPES=['pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu','touchstart','touchend'];
+  function block(e){
+    if(!sh || e.target!==sh) return;
+    e.preventDefault(); e.stopPropagation(); if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+    if(e.type==='pointerup' || e.type==='touchend' || e.type==='mouseup'){ clearTimeout(offT); offT=setTimeout(off, 400); }   /* 뒤따라오는 click 까지 막은 뒤 걷어냄 */
+  }
+  function on(){
+    off();
+    sh=document.createElement('div'); sh.id='pbPickShield';
+    sh.style.cssText='position:fixed;inset:0;z-index:2147483646;background:transparent;touch-action:none;cursor:default;';
+    document.body.appendChild(sh);
+    TYPES.forEach(function(t){ window.addEventListener(t, block, {capture:true, passive:false}); });
+    clearTimeout(offT); offT=setTimeout(off, 120000);   /* 혹시 남아 있어도 2분 뒤 자동 해제 */
+  }
+  function off(){
+    clearTimeout(offT);
+    TYPES.forEach(function(t){ window.removeEventListener(t, block, {capture:true}); });
+    if(sh && sh.parentNode) sh.parentNode.removeChild(sh); sh=null;
+  }
+  function isPick(el){ return el && el.tagName==='INPUT' && el.type==='color' && el.closest && el.closest('#colShiftMenu,#pbQsColorRow'); }
+  document.addEventListener('click', function(e){ if(isPick(e.target)) setTimeout(on, 0); }, true);
+  document.addEventListener('keydown', function(e){ if(sh && (e.key==='Escape' || e.key==='Enter')) setTimeout(off, 300); }, true);
+  window._pbPickShieldOff=off;
+})();
 </script>
 </body>
 </html>
