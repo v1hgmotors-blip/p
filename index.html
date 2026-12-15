@@ -30588,7 +30588,8 @@ window._ecLeftTxt=function(ms){
             var cur=get()['p'+part+'c'+col]; i2.value=okColor(cur)&&cur.length===7?cur:'#FFF7D6';
             i2.oninput=function(){ window._pbSetColSlotBg(part,col,this.value); };
             i2.onchange=function(){ try{ _closeColShiftMenu(); }catch(e){} };
-            l2.appendChild(i2); lab.parentNode.insertBefore(l2, lab.nextSibling);
+            l2.appendChild(i2);   /* ★(2026-12-15) 열메뉴 색 버튼 2줄: [열 색상|열색 초기화] / [슬롯 색상|슬롯색 초기화] · 색 줄은 맨 아래(색 고르는 창이 닫기 버튼을 안 가리게) · 위에 ✕ 닫기 */
+            var _mm0=document.getElementById('colShiftMenu'), _h0=_mm0?_mm0.offsetHeight:0;
             var rb=document.getElementById('_colColorResetBtn');
             /* ★(2026-12-11e) 색 초기화=열 이름칸만 · 슬롯색 초기화 따로: 「색 초기화」는 원래대로 열 이름칸 색만 · 슬롯 색은 아래 「🎨 슬롯색 초기화」로 따로 */
             if(rb){ rb.title='열 이름칸 색만 원래대로'; }
@@ -30597,6 +30598,27 @@ window._ecLeftTxt=function(ms){
             _sb.style.cssText='flex:1;padding:8px;background:#155E75;color:#fff;border:none;border-radius:9px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;';
             _sb.onclick=function(){ try{ window._pbClearColSlotBg(part,col); }catch(x){} try{ _closeColShiftMenu(); }catch(x){} };
             _r2.appendChild(_sb); if(_row && _row.parentNode) _row.parentNode.insertBefore(_r2, _row.nextSibling);
+            try{
+              if(rb){ rb.textContent='열색 초기화'; rb.style.flex='1'; rb.style.whiteSpace='nowrap'; rb.style.padding='10px 6px'; }
+              lab.style.flex='1';
+              _r2.style.marginTop='8px'; _r2.insertBefore(l2, _sb); l2.style.flex='1';
+              _sb.textContent='슬롯색 초기화'; _sb.style.flex='1'; _sb.style.whiteSpace='nowrap'; _sb.style.fontSize='13px'; _sb.style.padding='10px 6px'; _sb.style.background='#475569';
+              var _cb=document.getElementById('_colCancelBtn'), _cr=_cb&&_cb.parentNode;
+              if(_cr && _row && _cr.parentNode===_row.parentNode){ _row.parentNode.insertBefore(_cr, _row); }
+              if(_mm0 && !document.getElementById('_colMenuX')){
+                _mm0.style.position='fixed';
+                var _x=document.createElement('button'); _x.type='button'; _x.id='_colMenuX'; _x.textContent='✕'; _x.title='닫기';
+                _x.style.cssText='position:absolute;top:6px;right:6px;width:28px;height:28px;border:none;border-radius:8px;background:#475569;color:#fff;font-size:15px;font-weight:900;cursor:pointer;line-height:28px;padding:0;font-family:inherit;';
+                _x.onclick=function(){ try{ _closeColShiftMenu(); }catch(e){} };
+                _mm0.appendChild(_x);
+              }
+              setTimeout(function(){ try{ window._pbPickerRoom(_mm0, l2); }catch(e){} }, 0);   /* ★(2026-12-15b) 색 고르는 창 아래 공간: 메뉴가 열릴 때 색 버튼 아래 공간이 모자라면 메뉴를 위로 올려 둠 → 색 고르는 창이 아래로 열려 메뉴(닫기 버튼)를 안 가림 */
+              if(_mm0 && anchorEl){   /* 높이가 바뀐 만큼 다시 맞춤 (열 이름 위에 떠 있으면 위로) */
+                var _ar=anchorEl.getBoundingClientRect(), _t=parseFloat(_mm0.style.top)||0, _dh=_mm0.offsetHeight-_h0;
+                if(_dh && _t<_ar.top) _mm0.style.top=Math.max(6,_t-_dh)+'px';
+                var _rr=_mm0.getBoundingClientRect(); if(_rr.bottom>window.innerHeight-6) _mm0.style.top=Math.max(6,window.innerHeight-_rr.height-6)+'px';
+              }
+            }catch(e){}
             try{   /* 메뉴가 넓어졌으면 화면 안으로 다시 맞춤 */
               var m=lab.closest('div[style*="position:fixed"],div[style*="position: fixed"]')||lab.parentNode.parentNode;
               var rr=m.getBoundingClientRect(); if(rr.right>window.innerWidth-6) m.style.left=Math.max(6, window.innerWidth-rr.width-6)+'px';
@@ -30736,6 +30758,18 @@ window._ecLeftTxt=function(ms){
   document.addEventListener('keydown', function(e){ if(e.ctrlKey && e.shiftKey && (e.key==='D' || e.key==='d')){ e.preventDefault(); var p=document.getElementById('pbLagPanel'); if(p && p.style.display!=='none'){ p.style.display='none'; window._pbLagPanelOpen=false; } else open(); } });
   try{ if(/[?&]lag=1(&|$)/.test(location.search)) window.addEventListener('load', function(){ setTimeout(open, 800); }); }catch(e){}
 })();
+</script>
+<script>/* ★(2026-12-15b) 색 고르는 창 아래 공간 (공용) */
+window._pbPickerRoom=function(menu, lab){
+  if(!menu || !lab) return;
+  var NEED=330, r=lab.getBoundingClientRect(), vh=window.innerHeight;
+  var short=r.bottom+NEED-vh; if(short<=0) return;
+  var mr=menu.getBoundingClientRect(), top=Math.max(6, mr.top-short);
+  menu.style.transform='none'; menu.style.top=top+'px';
+};
+document.addEventListener('contextmenu', function(){
+  setTimeout(function(){ try{ var m=document.getElementById('quickStatusMenu'), L=document.querySelector('#pbQsColorRow label'); if(m && L && m.style.display==='block') window._pbPickerRoom(m, L); }catch(x){} }, 30);
+});
 </script>
 </body>
 </html>
