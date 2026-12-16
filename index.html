@@ -30806,5 +30806,341 @@ document.addEventListener('contextmenu', function(){
   window._pbPickShieldOff=off;
 })();
 </script>
+<script>/* ★(2026-12-16) 열 밀기·당기기 안전장치 — 슬롯 데이터가 섞이거나 없어지지 않게
+   ① 연결 확인: Firebase 사용 중이면 「실시간 연결됨 + 동기화 완료」일 때만 실행 (로컬 전용 모드는 그대로)
+   ② 실행 직전 서버 대조: 그 파트의 서버 최신값 = 내 화면 값 일 때만 실행 (다르면 최신으로 맞추고 멈춤)
+   ③ 자동 백업: 실행 직전 서버값을 이 기기에 보관 (localStorage pb_shift_backup)
+   ④ 실행 후 검증: 서버를 다시 읽어 모든 칸이 정확히 한 칸씩만 옮겨졌는지 확인 → 다르면 자동으로 원래대로 되돌림
+   ⑤ 다른 현황판: 열 이동 중(잠금 kd_rooms/{코드}/pb_shift_lock)에는 칸 저장을 잠시 보류했다가 새 위치로 바꿔 저장
+   · 평소에는 아무 동작 안 함 — 잠금 노드(아주 작은 값 1개)만 구독 */
+(function(){
+  var LOCK_MS=30000, HOLD_MAX=30000, AFTER_MS=15000;
+  var _inner=false, _busy=false, _offset=0, _offRef=null;
+  var _lock=null, _lockT=0, _lastLock=null, _lastLockT=0, _q=[], _lockRef=null, _lockRefPath='';
+
+  function T(m,k){ try{ showToast(m,k||'info'); }catch(e){} }
+  function srvNow(){ return Date.now()+(_offset||0); }
+  function isMonitor(){ try{ return /[?&](monitor|car)=/.test(location.search); }catch(e){ return false; } }
+  function localOnly(){
+    try{
+      if(typeof _getStorageMode==='function' && _getStorageMode()==='local') return true;
+      var D=(typeof _PB_DEFAULTS!=='undefined' && _PB_DEFAULTS)||{};
+      var u=localStorage.getItem(LS_URL)||D.url||'', c=localStorage.getItem(LS_CODE)||D.code||'';
+      return !(u && c);
+    }catch(e){ return !fbOn(); }
+  }
+  function fbOn(){ return (typeof fbSlotsRef!=='undefined' && fbSlotsRef && typeof fbDb!=='undefined' && fbDb); }
+  function withTO(p, ms, label){
+    return new Promise(function(res, rej){
+      var done=false, t=setTimeout(function(){ if(!done){ done=true; rej(new Error((label||'')+' 시간초과')); } }, ms);
+      p.then(function(v){ if(!done){ done=true; clearTimeout(t); res(v); } }, function(e){ if(!done){ done=true; clearTimeout(t); rej(e); } });
+    });
+  }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+  /* ── 칸 값 비교용 정규화 (서버에 안 남는 빈값·'_' 내부값 제외) ── */
+  function cz(v){
+    if(v===null || v===undefined) return undefined;
+    if(Array.isArray(v)){ var a=v.map(function(x){ var y=cz(x); return y===undefined?null:y; }); return a.some(function(x){ return x!==null; })?a:undefined; }
+    if(typeof v==='object'){
+      var o={}, ks=Object.keys(v).sort(), any=false;
+      ks.forEach(function(k){ if(k.charAt(0)==='_') return; var y=cz(v[k]); if(y!==undefined){ o[k]=y; any=true; } });
+      return any?o:undefined;
+    }
+    return v;
+  }
+  var _blank=null;
+  function blankSig(){ if(_blank===null){ try{ _blank=JSON.stringify(cz(_emptySlotObj())||{}); }catch(e){ _blank='{}'; } } return _blank; }
+  function sig(v){ var s=JSON.stringify(cz(v)||{}); return (s==='{}')?blankSig():s; }
+  function hasCar(v){ return !!(v && String(v.car||'').trim()); }
+
+  function lockRef(){
+    if(!fbOn()) return null;
+    try{ var p=fbSlotsRef.parent.toString(); if(_lockRef && _lockRefPath===p) return _lockRef; _lockRefPath=p; _lockRef=fbSlotsRef.parent.child('pb_shift_lock'); watchLock(); return _lockRef; }catch(e){ return null; }
+  }
+  function readPart(part){
+    var a='C_'+part+'_';
+    return withTO(fbSlotsRef.orderByKey().startAt(a).endAt(a+'').once('value'), 8000, '서버 읽기').then(function(s){ return s.val()||{}; });
+  }
+  function readSrvCols(part){
+    if(typeof fbSettingsRef==='undefined' || !fbSettingsRef) return Promise.resolve(null);
+    return withTO(fbSettingsRef.child('partColCounts/'+part).once('value'), 8000, '설정 읽기').then(function(s){ var v=s.val(); return (v==null)?null:parseInt(v,10); });
+  }
+  function ack(){   /* 같은 기기에서 보낸 쓰기는 순서대로 처리되므로, 이 쓰기가 끝났다 = 앞의 열 이동 저장도 서버에 들어갔다 */
+    var r=lockRef(); if(!r) return Promise.resolve();
+    return withTO(r.child('ack').set(Date.now()), 10000, '저장 확인');
+  }
+
+  /* ── 진행 중 화면 막기 ── */
+  function veil(on, msg){
+    var v=document.getElementById('pbShiftVeil');
+    if(!on){ if(v) v.remove(); return; }
+    if(!v){ v=document.createElement('div'); v.id='pbShiftVeil';
+      v.style.cssText='position:fixed;inset:0;z-index:2147483600;background:rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center;touch-action:none;';
+      v.innerHTML='<div style="background:#0F172A;color:#fff;border:2px solid #FACC15;border-radius:14px;padding:16px 22px;font-size:15px;font-weight:800;max-width:86vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4);font-family:inherit;"></div>';
+      ['pointerdown','mousedown','click','touchstart','contextmenu','keydown'].forEach(function(t){ v.addEventListener(t,function(e){ e.preventDefault(); e.stopPropagation(); },{capture:true,passive:false}); });
+      document.body.appendChild(v); }
+    v.firstChild.textContent=msg||'';
+  }
+
+  /* ── 잠금 ── */
+  function acquire(info){
+    var r=lockRef(); if(!r) return Promise.resolve(false);
+    var me=_pbDevId;
+    return withTO(r.transaction(function(cur){
+      var now=srvNow();
+      if(cur && cur.by && cur.by!==me && (cur.exp||0)>now) return;   /* 다른 기기가 이동 중 → 포기 */
+      return {by:me, ts:now, exp:now+LOCK_MS, part:info.part, col:info.col, type:info.type, oldCols:info.oldCols, newCols:info.newCols};
+    }), 8000, '잠금').then(function(res){ return !!(res && res.committed && res.snapshot && res.snapshot.val() && res.snapshot.val().by===me); });
+  }
+  function release(){ var r=lockRef(); if(!r) return Promise.resolve(); return withTO(r.remove(), 8000, '잠금 해제').catch(function(){}); }
+
+  /* ── 기대값 계산: S(이동 전 서버값) → 이동 후 각 칸 ── */
+  function expected(info, S){
+    var E={}, part=info.part, rows=info.rows, col=info.col;
+    for(var c=1;c<=info.newCols;c++) for(var r=1;r<=rows;r++){
+      var src=null;
+      if(info.type==='push'){ if(c<col) src=c; else if(c===col) src=0; else src=c-1; }
+      else { var prev=col-1; src=(c<prev)?c:c+1; }
+      E['C_'+part+'_'+c+'_'+r]= src ? (S['C_'+part+'_'+src+'_'+r]||null) : null;
+    }
+    if(info.type==='pull'){ for(var r2=1;r2<=rows;r2++) E['C_'+part+'_'+info.oldCols+'_'+r2]='__GONE__'; }
+    return E;
+  }
+  function diffKeys(E, X){
+    var bad=[];
+    Object.keys(E).forEach(function(k){
+      var e=E[k], x=X[k];
+      if(e==='__GONE__'){ if(x!=null && sig(x)!==blankSig()) bad.push(k); return; }
+      if(sig(e)!==sig(x)) bad.push(k);
+    });
+    return bad;
+  }
+  function oldLayoutKeys(info){ var a=[]; for(var c=1;c<=info.oldCols;c++) for(var r=1;r<=info.rows;r++) a.push('C_'+info.part+'_'+c+'_'+r); return a; }
+  function countMoved(info, data){
+    var n=0, from=(info.type==='push')?info.col:info.col;
+    for(var c=from;c<=info.oldCols;c++) for(var r=1;r<=info.rows;r++) if(hasCar(data['C_'+info.part+'_'+c+'_'+r])) n++;
+    return n;
+  }
+  function saveBackup(o){ try{ localStorage.setItem('pb_shift_backup', JSON.stringify(o)); }catch(e){} }
+  function downloadBackup(o){
+    try{ var b=new Blob([JSON.stringify(o,null,1)],{type:'application/json'}), a=document.createElement('a');
+      a.href=URL.createObjectURL(b); a.download='열이동_자동백업_'+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19)+'.json';
+      document.body.appendChild(a); a.click(); setTimeout(function(){ try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} }, 3000); }catch(e){}
+  }
+  function forceRun(fn, args){   /* 원래 함수의 확인창은 이미 물어봤으므로 자동 「확인」 */
+    var oc=window.confirm, oa=window.alert, msgs=[];
+    window.confirm=function(){ return true; }; window.alert=function(m){ msgs.push(String(m)); };
+    _inner=true;
+    try{ fn.apply(null, args); } finally { _inner=false; window.confirm=oc; window.alert=oa; }
+    return msgs;
+  }
+  function metaSnap(part){
+    var pick=function(o){ var n={}; Object.keys(o||{}).forEach(function(k){ if(new RegExp('^p'+part+'c\\d+$').test(k)) n[k]=o[k]; }); return n; };
+    var g={}; try{ g=getColGaps(); }catch(e){}
+    return { names:pick(getColNames()), colors:pick(getColOneColors()), gaps:pick(g) };
+  }
+  function metaRestore(part, M){
+    try{
+      var re=new RegExp('^p'+part+'c\\d+$');
+      var fix=function(cur, want, pathKey, saveFn){
+        var upd={};
+        Object.keys(cur).forEach(function(k){ if(re.test(k) && !(k in want)){ delete cur[k]; upd[pathKey+'/'+k]=null; } });
+        Object.keys(want).forEach(function(k){ if(cur[k]!==want[k]){ cur[k]=want[k]; upd[pathKey+'/'+k]=want[k]; } });
+        saveFn(cur);
+        if(Object.keys(upd).length && typeof pushSettings==='function') pushSettings(upd);
+      };
+      fix(getColNames(), M.names, 'colNames', function(o){ saveColNames(o); });
+      fix(getColOneColors(), M.colors, 'colColors', function(o){ localStorage.setItem(LS_COL_ONE_COLORS, JSON.stringify(o)); });
+      fix(getColGaps(), M.gaps, 'colGaps', function(o){ localStorage.setItem(LS_COL_GAPS, JSON.stringify(o)); });
+      try{ _rebuildAndRefresh(); }catch(e){}
+    }catch(e){ console.warn('[열이동 복구] 열 이름·색 복원 실패', e); }
+  }
+
+  /* ── 열 밀기·당기기 감싸기 ── */
+  function guard(type, inner, part, col){
+    part=+part; col=+col;
+    var cols=PART_COL_COUNTS[part-1]||COLS_PER_PART, rows=PART_ROW_COUNTS[part-1]||ROWS_PER_PART;
+    /* 원래 함수가 막는 경우는 원래 안내 그대로 (잠금 없이) */
+    if(type==='push' && cols>=MAX_COLS) return inner(part,col);
+    if(type==='pull' && (col<=1 || _colHasData(part,col-1,rows) || cols<=MIN_COLS)) return inner(part,col);
+    if(localOnly()) return inner(part,col);   /* 로컬 전용 모드(서버 안 씀): 다른 기기 없음 → 그대로 */
+    if(_busy){ T('⏳ 열 이동을 처리하는 중입니다','info'); return; }
+    if(!fbOn() || !(window._fbLiveConn===true) || (typeof _fbSyncReady!=='undefined' && !_fbSyncReady) || navigator.onLine===false){
+      alert('⚠️ 인터넷(실시간 연결)이 확인될 때만 열 밀기·당기기를 할 수 있습니다.\n\n오른쪽 위에 🟢「실시간 연결됨」이 보일 때 다시 눌러 주세요.\n(차량 등록·수정 등 다른 기능은 오프라인에서도 그대로 됩니다)');
+      return;
+    }
+    if(typeof _pendingRemoteUpdate!=='undefined' && _pendingRemoteUpdate){
+      try{ if(typeof _showRemoteUpdateModal==='function') _showRemoteUpdateModal(); }catch(e){}
+      alert('🔔 다른 기기에서 바뀐 새 데이터가 있습니다.\n먼저 새 데이터를 받은 뒤 다시 눌러 주세요.'); return;
+    }
+    if(_lock){ alert('⏳ 다른 기기에서 열을 옮기는 중입니다.\n잠시 후 다시 눌러 주세요.'); return; }
+    var info={type:type, part:part, col:col, rows:rows, oldCols:cols, newCols:(type==='push'?cols+1:cols-1)};
+    var moved=countMoved(info, _getData());
+    var q = (type==='push')
+      ? '▶ 「'+getColName(part,col)+'」열부터 오른쪽으로 한 칸씩 밀고,\n그 자리에 빈 열을 삽입할까요? (열 '+cols+'→'+(cols+1)+')'
+      : '◀ 빈 열「'+getColName(part,col-1)+'」을 없애고\n「'+getColName(part,col)+'」부터 왼쪽으로 당길까요? (열 '+cols+'→'+(cols-1)+')';
+    q+='\n\n🚗 옮겨질 차량: '+moved+'대\n🔒 서버 확인 → 자동 백업 → 이동 → 검증 순서로 안전하게 진행합니다.';
+    if(!confirm(q)) return;
+    _busy=true; veil(true,'🔒 열 이동 준비 중… (다른 기기 잠시 대기)');
+    var S=null, local0=null, meta0=metaSnap(part), got=false;
+    acquire(info).then(function(ok){
+      if(!ok) throw {user:'⏳ 다른 기기에서 열을 옮기는 중입니다.\n잠시 후 다시 눌러 주세요.'};
+      got=true;
+      return sleep(1500);   /* 다른 기기가 잠금을 받고, 보내던 저장을 마칠 시간 */
+    }).then(function(){
+      veil(true,'🔎 서버 최신값과 대조 중…');
+      return Promise.all([readPart(part), readSrvCols(part)]);
+    }).then(function(r){
+      S=r[0]; var sc=r[1];
+      if(sc!=null && sc!==cols) throw {user:'⚠️ 서버의 열 수('+sc+')와 이 화면의 열 수('+cols+')가 다릅니다.\n화면을 최신으로 맞춘 뒤 다시 눌러 주세요.', full:true};
+      if((PART_COL_COUNTS[part-1]||COLS_PER_PART)!==cols) throw {user:'⚠️ 그 사이 열 구성이 바뀌었습니다. 다시 눌러 주세요.'};
+      local0=_getData();
+      var bad=oldLayoutKeys(info).filter(function(k){ return sig(local0[k])!==sig(S[k]); });
+      if(bad.length) throw {user:'⚠️ 다른 기기에서 방금 바뀐 칸 '+bad.length+'개가 있어 열 이동을 멈췄습니다.\n이 화면을 서버 최신값으로 맞췄습니다. 확인 후 다시 눌러 주세요.', ids:bad};
+      var bk={ts:Date.now(), dev:_pbDevId, info:info, server:{}, meta:meta0};
+      oldLayoutKeys(info).forEach(function(k){ if(S[k]!=null) bk.server[k]=S[k]; });
+      saveBackup(bk);
+      veil(true,'🚚 열 이동 중…');
+      var msgs=forceRun(inner,[part,col]);
+      if((PART_COL_COUNTS[part-1]||0)!==info.newCols) throw {user:(msgs[0]||'⚠️ 열 이동이 실행되지 않았습니다.')};
+      veil(true,'✅ 이동 결과 검증 중…');
+      return ack().then(function(){ return readPart(part); });
+    }).then(function(X){
+      var E=expected(info, S), bad=diffKeys(E, X);
+      if(!bad.length){
+        try{ showToast('✅ 열 이동 완료 — 차량 '+moved+'대 위치 확인됨 (서버 검증 통과)','success'); }catch(e){}
+        return;
+      }
+      /* ── 검증 실패: 다른 기기(옛 버전 등) 저장과 겹침 → 원래대로 되돌림 ── */
+      console.warn('[열이동] 검증 불일치', bad);
+      veil(true,'↩️ 다른 기기 저장과 겹쳐 원래대로 되돌리는 중…');
+      var bk2={ts:Date.now(), info:info, server_before:S, server_after:X, mismatch:bad, meta:meta0};
+      saveBackup(bk2);
+      var d=_getData(); Object.keys(E).forEach(function(k){ if(E[k]==='__GONE__') return; d[k]=E[k]?JSON.parse(JSON.stringify(E[k])):_emptySlotObj(); }); _saveData(d);
+      if(info.type==='push') forceRun(inner===_ip?_il:_ip, [part, col+1]); else forceRun(inner===_il?_ip:_il, [part, col-1]);
+      metaRestore(part, meta0);
+      return ack().then(function(){ return readPart(part); }).then(function(Y){
+        var back={}; oldLayoutKeys(info).forEach(function(k){ back[k]=S[k]||null; });
+        if(info.type==='push'){ for(var r=1;r<=rows;r++) back['C_'+part+'_'+info.newCols+'_'+r]='__GONE__'; }
+        var bad2=diffKeys(back, Y);
+        if(bad2.length || (PART_COL_COUNTS[part-1]||0)!==cols){
+          downloadBackup(bk2);
+          alert('⚠️ 열 이동 중 다른 기기 저장과 겹쳤고, 자동 되돌리기 확인이 끝나지 않았습니다.\n\n이동 직전 데이터를 백업 파일로 내려받았습니다(열이동_자동백업).\n화면을 새로고침해 차량 위치를 확인해 주세요.');
+        } else {
+          alert('↩️ 열 이동 중 다른 기기에서 같은 칸을 저장해, 데이터가 섞이지 않도록 원래대로 되돌렸습니다.\n(겹친 칸 '+bad.length+'개 — 다른 기기에서 방금 입력한 내용이 있으면 다시 확인해 주세요)\n\n잠시 후 다시 눌러 주세요.');
+        }
+      });
+    }).catch(function(e){
+      if(e && e.user){
+        if(e.ids && typeof _applySlotDelta==='function'){ try{ _applySlotDelta(e.ids); }catch(x){} }
+        if(e.full && typeof _autoFullLoad==='function'){ try{ _autoFullLoad('shift-guard'); }catch(x){} }
+        alert(e.user);
+      } else {
+        console.warn('[열이동 안전장치]', e);
+        alert('⚠️ 서버 응답이 늦어 열 이동을 진행하지 않았습니다.\n(데이터는 바뀌지 않았습니다) 연결 상태를 확인한 뒤 다시 눌러 주세요.');
+      }
+    }).then(function(){
+      return got?release():null;
+    }).then(function(){ _busy=false; veil(false); }, function(){ _busy=false; veil(false); });
+  }
+
+  var _ip=null, _il=null;
+  function hook(){
+    try{
+      if(typeof window._colPush==='function' && !window._colPush._pbSs){
+        var ip=window._colPush, np=function(part,col){ if(_inner) return ip.apply(this,arguments); return guard('push', ip, part, col); };
+        Object.keys(ip).forEach(function(k){ np[k]=ip[k]; }); np._pbSs=1; _ip=ip;
+        window._colPush=np; try{ _colPush=np; }catch(e){}
+      }
+      if(typeof window._colPull==='function' && !window._colPull._pbSs){
+        var il=window._colPull, nl=function(part,col){ if(_inner) return il.apply(this,arguments); return guard('pull', il, part, col); };
+        Object.keys(il).forEach(function(k){ nl[k]=il[k]; }); nl._pbSs=1; _il=il;
+        window._colPull=nl; try{ _colPull=nl; }catch(e){}
+      }
+    }catch(e){}
+  }
+
+  /* ── 다른 기기: 잠금 감시 + 저장 보류·새 위치로 바꿔 저장 ── */
+  function lockActive(){
+    if(!_lock) return false;
+    if(Date.now()-_lockT>HOLD_MAX){ releaseLocal(); return false; }
+    return true;
+  }
+  function watchLock(){
+    try{
+      if(!_lockRef) return;
+      if(!_offRef){ _offRef=fbDb.ref('.info/serverTimeOffset'); _offRef.on('value', function(s){ _offset=s.val()||0; }); }
+      _lockRef.on('value', function(s){
+        var v=s.val();
+        if(v && v.by && v.by!==_pbDevId && (v.exp||0)>srvNow()){
+          if(!_lock || _lock.ts!==v.ts){ _lock=v; _lockT=Date.now(); gate(); if(!isMonitor()) veil(true,'⏳ 다른 기기에서 열을 옮기는 중입니다… 잠시만 기다려 주세요'); }
+        } else if(_lock){ releaseLocal(); }
+      });
+    }catch(e){}
+  }
+  function releaseLocal(){
+    if(!_lock) return;
+    _lastLock=_lock; _lastLockT=Date.now(); _lock=null;
+    if(!_busy) veil(false);
+    flush();
+  }
+  function isOldLayout(lk){ return !!lk && lk.oldCols!==lk.newCols && (PART_COL_COUNTS[lk.part-1]||0)===lk.oldCols; }
+  function remap(obj, lk){
+    var out={}, dropped=[];
+    Object.keys(obj||{}).forEach(function(k){
+      var m=/^C_(\d+)_(\d+)_(\d+)(\/.*)?$/.exec(k);
+      if(m && +m[1]===+lk.part){
+        var c=+m[2];
+        if(lk.type==='push'){ if(c>=lk.col) c=c+1; }
+        else { var prev=lk.col-1; if(c===prev){ dropped.push([k,obj[k]]); return; } if(c>prev) c=c-1; }
+        out['C_'+m[1]+'_'+c+'_'+m[3]+(m[4]||'')]=obj[k]; return;
+      }
+      if(k==='_gridConfig' || k.indexOf('_gridConfig/')===0 || k==='_ids' || k.indexOf('_ids/')===0) return;   /* 옛 구조값은 버림 */
+      if(k.indexOf('_chg/')===0 && obj[k] && typeof obj[k]==='object'){ var c2=Object.assign({},obj[k]); delete c2.ids; c2.full=1; out[k]=c2; return; }
+      out[k]=obj[k];
+    });
+    if(dropped.length){
+      try{ var L=JSON.parse(localStorage.getItem('pb_shift_dropped')||'[]'); dropped.forEach(function(d){ L.push({ts:Date.now(),k:d[0],v:d[1]}); }); localStorage.setItem('pb_shift_dropped', JSON.stringify(L.slice(-50))); }catch(e){}
+      T('⚠️ 열 이동으로 없어진 빈 열에 저장하려던 내용 '+dropped.length+'건은 보관만 했습니다. 다시 입력해 주세요','warning');
+    }
+    return out;
+  }
+  function gate(){
+    try{
+      if(!fbOn()) return; var r=fbSlotsRef; if(r._pbGate) return;
+      var ou=r.update, os=r.set;
+      r.update=function(o){
+        if(lockActive()){ var lk=_lock, old=isOldLayout(lk); return new Promise(function(res,rej){ _q.push({m:'update', o:o, lk:lk, old:old, res:res, rej:rej, ou:ou, os:os, r:r}); }); }
+        if(_lastLock && Date.now()-_lastLockT<AFTER_MS && isOldLayout(_lastLock)){ return ou.call(r, remap(o,_lastLock)); }
+        return ou.apply(r, arguments);
+      };
+      r.set=function(v){
+        if(lockActive() || (_lastLock && Date.now()-_lastLockT<AFTER_MS && isOldLayout(_lastLock))){
+          T('⚠️ 열 이동 직후라 전체 저장을 건너뛰었습니다 (서버 최신값을 받습니다)','warning');
+          try{ if(typeof _autoFullLoad==='function') setTimeout(function(){ _autoFullLoad('shift-set-skip'); }, 1500); }catch(e){}
+          return Promise.resolve();
+        }
+        return os.apply(r, arguments);
+      };
+      r._pbGate=1;
+    }catch(e){}
+  }
+  function flush(){
+    var items=_q; _q=[];
+    if(!items.length) return;
+    items.forEach(function(it){
+      var o=it.old ? remap(it.o, it.lk) : it.o;
+      try{ it.ou.call(it.r, o).then(it.res, it.rej); }catch(e){ it.rej(e); }
+    });
+    try{ if(typeof _autoFullLoad==='function') setTimeout(function(){ _autoFullLoad('shift-flush'); }, 1500); }catch(e){}
+  }
+
+  function tick(){ hook(); if(fbOn()){ lockRef(); gate(); } }
+  setInterval(tick, 700);
+  if(document.readyState!=='loading') setTimeout(tick, 0); else document.addEventListener('DOMContentLoaded', function(){ setTimeout(tick,0); });
+  window._pbShiftSafe={ sig:sig, expected:expected, diffKeys:diffKeys, remap:remap, state:function(){ return {lock:_lock, lastLock:_lastLock, q:_q.length, busy:_busy}; } };
+})();
+</script>
 </body>
 </html>
