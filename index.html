@@ -29679,7 +29679,7 @@ html.pb-mon #pbMonExit{display:block;}
 
   /* ── 🖥️ 약도 모니터 모드 (?monitor=1) — 현황판과 같은 데이터만 사용, 사진 다운로드 없음 ── */
   var _monQ=[], _monBusy=false;
-  function monClock(){ var el=document.getElementById('pbMonClock'); if(!el) return; var d=new Date(); el.textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+  function monClock(){ var el=document.getElementById('pbMonClock'); if(!el) return; var d=new Date(); el.textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'+('0'+d.getSeconds()).slice(-2); }   /* ★(2026-12-17) 모니터 대기 시계 초 표시 */
   function monIdle(){
     _monBusy=false; liveSet(null,'');
     document.getElementById('pbMonShow').style.display='none';
@@ -29741,7 +29741,7 @@ html.pb-mon #pbMonExit{display:block;}
   if(_isMon){
     monManifest(); window.addEventListener('load', function(){ setTimeout(monManifest, 300); }); setTimeout(monManifest, 3000);
     document.documentElement.classList.add('pb-mon');
-    monClock(); _clkTimer=setInterval(monClock, 10000);
+    monClock(); _clkTimer=setInterval(monClock, 1000);
     /* 새로고침 시 마지막 약도 다시 표시 (현황판 데이터가 들어온 뒤) */
     (function(){ try{ if(new URLSearchParams(location.search).get('car')) return; }catch(e){} /* ★(2026-12-06) 모니터 주소로 차량 약도 바로 표시(?monitor=1&car=): 차량 지정 주소면 지난 약도 복원 안 함 */ var last=null; try{ last=JSON.parse(localStorage.getItem('pb_mon_last')||'null'); }catch(e){}
       if(!last || !last.car || !last.at || Date.now()-last.at>=MON_SEC*1000) return; var tries=0;
