@@ -31283,9 +31283,9 @@ html .slot .slot-empty, html.pb-premium .slot .slot-empty{ opacity:.6 !important
 <style>/* ★(2026-12-18) 모니터 시계 전자시계(7세그먼트)+1/10초 */
 #pbMonIdle .k#pbMonClock{display:flex;align-items:flex-end;justify-content:center;gap:clamp(3px,.6vw,10px);margin-top:26px;height:clamp(64px,min(17vw,30vh),300px);color:#F8FAFC;}
 #pbMonClock svg{height:100%;width:auto;overflow:visible;}
-#pbMonClock .pb7d polygon{fill:rgba(248,250,252,.055);transition:fill .08s;}
-#pbMonClock .pb7d polygon.on{fill:#F8FAFC;filter:drop-shadow(0 0 3px rgba(248,250,252,.55));}
-#pbMonClock .pb7c circle{fill:#F8FAFC;filter:drop-shadow(0 0 3px rgba(248,250,252,.55));}
+#pbMonClock .pb7d polygon{fill:rgba(248,250,252,.055);}   /* ★(2026-12-18b) 전자시계 가볍게: 빛번짐(그림자)·전환효과 제거 → 오래된 PC 부담 1/3 */
+#pbMonClock .pb7d polygon.on{fill:#F8FAFC;}
+#pbMonClock .pb7c circle{fill:#F8FAFC;}
 #pbMonClock .pb7s{height:62%;}
 #pbMonClock .pb7dot{height:100%;margin-left:-2px;}
 </style>
