@@ -10037,7 +10037,25 @@ function _doPartsDelete(delList){
     if(media) bk._partdelMedia = media;
     return new Promise(function(res2, rej2){
       if(useFb){
-        _saveBackupToFirebase(bk, 'PARTDEL', function(ok, err){ if(ok) res2({srv:srv}); else rej2(new Error('backup:'+(err||''))); });
+        _saveBackupToFirebase(bk, 'PARTDEL', function(ok, err){
+          if(ok){ res2({srv:srv}); return; }
+          /* ★(2026-12-18) 파트삭제 서버백업 실패 시 대체백업: 서버 백업이 실패하면 → 이 기기 저장 + 백업 파일 내려받기 후, 사유를 보여주고 계속할지 묻는다 (백업 없이 지우는 일은 없음) */
+          console.warn('[파트삭제] 서버 백업 실패:', err);
+          var okL=false, okF=false;
+          try{ okL=_saveBackupToLocalStorage(bk, 'PARTDEL', hh+':'+mi); }catch(e){}
+          try{
+            var blob=new Blob([JSON.stringify(bk)],{type:'application/json'}), a=document.createElement('a');
+            a.href=URL.createObjectURL(blob); a.download='PB_partdel_backup_'+_kstDateStr()+'_'+hh+mi+ss+'.json';
+            document.body.appendChild(a); a.click(); setTimeout(function(){ try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} }, 4000); okF=true;
+          }catch(e){}
+          if(!okL && !okF){ rej2(new Error('backup:'+(err||''))); return; }
+          hideAlert();
+          setTimeout(function(){   /* 파일 내려받기가 먼저 시작되도록 잠깐 뒤에 묻기 */
+          var go=false;
+          try{ go=confirm('⚠️ 서버 백업 저장에 실패했습니다.\n(사유: '+String(err||'알 수 없음').slice(0,120)+')\n\n대신 '+(okL?'이 기기에 백업을 저장했고':'')+(okL&&okF?', ':'')+(okF?'백업 파일(PB_partdel_backup_….json)을 내려받았습니다':'')+'.\n\n그대로 파트를 삭제할까요?'); }catch(e){}
+          if(go) res2({srv:srv}); else rej2(new Error('cancel'));
+          }, 600);
+        });
       } else {
         var okL=_saveBackupToLocalStorage(bk, 'PARTDEL', hh+':'+mi);
         if(okL) res2({srv:srv});
@@ -10055,6 +10073,7 @@ function _doPartsDelete(delList){
   }).catch(function(e){
     console.warn('[파트삭제] 중단', e);
     var m=String(e&&e.message||e);
+    if(m==='cancel'){ _partDelBusy=false; try{ hideAlert(); }catch(x){} return; }
     _pdFail(m.indexOf('backup')===0 ? '⚠️ 삭제 전 백업 저장에 실패해 파트 삭제를 중단했습니다.\n(데이터는 그대로입니다) 잠시 후 다시 시도해 주세요.'
                                     : '⚠️ 서버 데이터를 확인하지 못해 파트 삭제를 중단했습니다.\n(데이터는 그대로입니다) 연결 상태를 확인 후 다시 시도해 주세요.');
   });
@@ -30925,7 +30944,7 @@ document.addEventListener('contextmenu', function(){
   function saveBackup(o){ try{ localStorage.setItem('pb_shift_backup', JSON.stringify(o)); }catch(e){} }
   function downloadBackup(o){
     try{ var b=new Blob([JSON.stringify(o,null,1)],{type:'application/json'}), a=document.createElement('a');
-      a.href=URL.createObjectURL(b); a.download='열이동_자동백업_'+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19)+'.json';
+      a.href=URL.createObjectURL(b); a.download='PB_colshift_backup_'+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19)+'.json';
       document.body.appendChild(a); a.click(); setTimeout(function(){ try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} }, 3000); }catch(e){}
   }
   function forceRun(fn, args){   /* 원래 함수의 확인창은 이미 물어봤으므로 자동 「확인」 */
@@ -31026,7 +31045,7 @@ document.addEventListener('contextmenu', function(){
         var bad2=diffKeys(back, Y);
         if(bad2.length || (PART_COL_COUNTS[part-1]||0)!==cols){
           downloadBackup(bk2);
-          alert('⚠️ 열 이동 중 다른 기기 저장과 겹쳤고, 자동 되돌리기 확인이 끝나지 않았습니다.\n\n이동 직전 데이터를 백업 파일로 내려받았습니다(열이동_자동백업).\n화면을 새로고침해 차량 위치를 확인해 주세요.');
+          alert('⚠️ 열 이동 중 다른 기기 저장과 겹쳤고, 자동 되돌리기 확인이 끝나지 않았습니다.\n\n이동 직전 데이터를 백업 파일로 내려받았습니다(PB_colshift_backup).\n화면을 새로고침해 차량 위치를 확인해 주세요.');
         } else {
           alert('↩️ 열 이동 중 다른 기기에서 같은 칸을 저장해, 데이터가 섞이지 않도록 원래대로 되돌렸습니다.\n(겹친 칸 '+bad.length+'개 — 다른 기기에서 방금 입력한 내용이 있으면 다시 확인해 주세요)\n\n잠시 후 다시 눌러 주세요.');
         }
@@ -31142,5 +31161,8 @@ document.addEventListener('contextmenu', function(){
   window._pbShiftSafe={ sig:sig, expected:expected, diffKeys:diffKeys, remap:remap, state:function(){ return {lock:_lock, lastLock:_lastLock, q:_q.length, busy:_busy}; } };
 })();
 </script>
+<style>/* ★(2026-12-18) 빈칸 P 진하게 — 빈 슬롯의 🅿️ 표시 (기존 .15 / 프리미엄 .10 → .6) */
+html .slot .slot-empty, html.pb-premium .slot .slot-empty{ opacity:.6 !important; }
+</style>
 </body>
 </html>
