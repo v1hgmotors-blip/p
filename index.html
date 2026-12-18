@@ -29698,7 +29698,25 @@ html.pb-mon #pbMonExit{display:block;}
 
   /* ── 🖥️ 약도 모니터 모드 (?monitor=1) — 현황판과 같은 데이터만 사용, 사진 다운로드 없음 ── */
   var _monQ=[], _monBusy=false;
-  function monClock(){ var el=document.getElementById('pbMonClock'); if(!el) return; var d=new Date(); el.textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'+('0'+d.getSeconds()).slice(-2); }   /* ★(2026-12-17) 모니터 대기 시계 초 표시 */
+  /* ★(2026-12-18) 모니터 시계 전자시계(7세그먼트)+1/10초 — 글꼴 없이 SVG로 직접 그림(오프라인 동일) · 바뀐 칸만 다시 칠함(가벼움) · 화면에 안 보일 땐 건너뜀 */
+  var _7m={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'}, _7last='', _7digs=null;
+  function _7h(y){ return '9,'+y+' 14,'+(y-5)+' 46,'+(y-5)+' 51,'+y+' 46,'+(y+5)+' 14,'+(y+5); }
+  function _7v(x,a,b){ return x+','+a+' '+(x+5)+','+(a+5)+' '+(x+5)+','+(b-5)+' '+x+','+b+' '+(x-5)+','+(b-5)+' '+(x-5)+','+(a+5); }
+  var _7seg={a:_7h(6),g:_7h(50),d:_7h(94),f:_7v(8,9,47),b:_7v(52,9,47),e:_7v(8,53,91),c:_7v(52,53,91)};
+  function _7digit(cls){ var s='<svg class="pb7d '+(cls||'')+'" viewBox="-4 0 64 100"><g transform="skewX(-7) translate(6,0)">'; for(var k in _7seg) s+='<polygon data-s="'+k+'" points="'+_7seg[k]+'"/>'; return s+'</g></svg>'; }
+  function _7build(el){
+    var h=_7digit()+_7digit()+'<svg class="pb7c" viewBox="0 0 20 100"><circle cx="10" cy="32" r="5.5"/><circle cx="10" cy="68" r="5.5"/></svg>'+_7digit()+_7digit()+'<svg class="pb7c" viewBox="0 0 20 100"><circle cx="10" cy="32" r="5.5"/><circle cx="10" cy="68" r="5.5"/></svg>'+_7digit()+_7digit()+'<svg class="pb7c pb7dot" viewBox="0 0 16 100"><circle cx="8" cy="92" r="6"/></svg>'+_7digit('pb7s');
+    el.innerHTML=h; el.setAttribute('aria-label','현재 시각'); _7digs=el.querySelectorAll('.pb7d'); _7last='';
+  }
+  function monClock(){
+    var el=document.getElementById('pbMonClock'); if(!el) return;
+    if(!_7digs || !el.contains(_7digs[0])) _7build(el);
+    if(el.offsetParent===null && _7last) return;   /* 차량 표시 중(대기화면 숨김)엔 건너뜀 */
+    var d=new Date(), s=('0'+d.getHours()).slice(-2)+('0'+d.getMinutes()).slice(-2)+('0'+d.getSeconds()).slice(-2)+Math.floor(d.getMilliseconds()/100);
+    if(s===_7last) return;
+    for(var i=0;i<s.length;i++){ if(_7last && s[i]===_7last[i]) continue; var on=_7m[s[i]], ps=_7digs[i].querySelectorAll('polygon'); for(var j=0;j<ps.length;j++){ ps[j].setAttribute('class', on.indexOf(ps[j].getAttribute('data-s'))>=0?'on':''); } }
+    _7last=s; el.title=s.slice(0,2)+':'+s.slice(2,4)+':'+s.slice(4,6)+'.'+s[6];
+  }
   function monIdle(){
     _monBusy=false; liveSet(null,'');
     document.getElementById('pbMonShow').style.display='none';
@@ -29760,7 +29778,7 @@ html.pb-mon #pbMonExit{display:block;}
   if(_isMon){
     monManifest(); window.addEventListener('load', function(){ setTimeout(monManifest, 300); }); setTimeout(monManifest, 3000);
     document.documentElement.classList.add('pb-mon');
-    monClock(); _clkTimer=setInterval(monClock, 1000);
+    monClock(); _clkTimer=setInterval(monClock, 100);
     /* 새로고침 시 마지막 약도 다시 표시 (현황판 데이터가 들어온 뒤) */
     (function(){ try{ if(new URLSearchParams(location.search).get('car')) return; }catch(e){} /* ★(2026-12-06) 모니터 주소로 차량 약도 바로 표시(?monitor=1&car=): 차량 지정 주소면 지난 약도 복원 안 함 */ var last=null; try{ last=JSON.parse(localStorage.getItem('pb_mon_last')||'null'); }catch(e){}
       if(!last || !last.car || !last.at || Date.now()-last.at>=MON_SEC*1000) return; var tries=0;
@@ -31262,5 +31280,14 @@ html .slot .slot-empty, html.pb-premium .slot .slot-empty{ opacity:.6 !important
   if(!mv()){ var n=0, t=setInterval(function(){ if(mv() || ++n>20) clearInterval(t); }, 300); }
 })();
 </script>
+<style>/* ★(2026-12-18) 모니터 시계 전자시계(7세그먼트)+1/10초 */
+#pbMonIdle .k#pbMonClock{display:flex;align-items:flex-end;justify-content:center;gap:clamp(3px,.6vw,10px);margin-top:26px;height:clamp(64px,min(17vw,30vh),300px);color:#F8FAFC;}
+#pbMonClock svg{height:100%;width:auto;overflow:visible;}
+#pbMonClock .pb7d polygon{fill:rgba(248,250,252,.055);transition:fill .08s;}
+#pbMonClock .pb7d polygon.on{fill:#F8FAFC;filter:drop-shadow(0 0 3px rgba(248,250,252,.55));}
+#pbMonClock .pb7c circle{fill:#F8FAFC;filter:drop-shadow(0 0 3px rgba(248,250,252,.55));}
+#pbMonClock .pb7s{height:62%;}
+#pbMonClock .pb7dot{height:100%;margin-left:-2px;}
+</style>
 </body>
 </html>
