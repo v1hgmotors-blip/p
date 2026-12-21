@@ -31212,7 +31212,40 @@ html .slot .slot-empty, html.pb-premium .slot .slot-empty{ opacity:.6 !important
     ['.part-collapse-btn','▼ 파트 접기','이 파트를 접거나 펼칩니다 (이 기기 화면에만 적용)'],
     ['.part-save-btn','저장','입력한 파트 이름(제목)을 저장합니다'],
     ['.col-fold-hide-btn','◀ 열 숨기기','이 파트의 마지막 열을 화면에서 숨깁니다\n· 데이터는 그대로 · ▶로 다시 보이기\n· 이 기기 화면에만 적용'],
-    ['.col-fold-show-btn','▶ 열 다시 보이기','숨긴 열을 다시 보이게 합니다']
+    ['.col-fold-show-btn','▶ 열 다시 보이기','숨긴 열을 다시 보이게 합니다'],
+    /* ★(2026-12-21) 편집창 버튼 설명창 (칸 편집창) */
+    ['#mCarFsSlider','차량번호 크기','이 파트의 차량번호 글씨 크기를 조절합니다\n· 「자동」: 칸 크기에 맞춰 자동'],
+    ['.m-car-fs-reset','자동','차량번호 크기를 칸 크기에 맞춘 자동으로 되돌립니다'],
+    ['#sbNone','🅿️ 일반','특별한 상태가 없는 보통 주차 차량'],
+    ['#sbContract','📝 계약중','계약이 진행 중인 차량으로 표시합니다\n· 칸에 「계약중」 표시'],
+    ['#sbProduct','🔧 상품화중','광택·정비 등 상품화 작업 중인 차량으로 표시합니다\n· 칸에 「상품화중」 표시'],
+    ['#sbSale','💰 판매완료','판매된 차량을 칸에서 내보냅니다\n· 확인 후 차량번호·키번호·메모가 비워짐\n· 확인창에 알선(판매) 딜러 입력 가능\n· 판매 기록은 따로 보관 → 「💰 판매기록」에서 검색'],
+    ['#sbWaiting','🚗 출고대기','출고(인도)를 기다리는 차량으로 표시합니다'],
+    ['#sbDisabled','✖ 사용안함','이 칸을 주차에 쓰지 않는 칸으로 막습니다\n· 차량번호·메모·서류가 비워짐'],
+    ['#sbSafe6','🛡️ 세이프6','세이프6 표시를 켜고 끕니다 (다른 상태와 함께 사용 가능)'],
+    ['#inspectDateInput','성능 받은 날짜','성능점검을 받은 날짜를 넣으면\n· 120일 뒤 만료로 계산해 칸에 D-day 배지 표시'],
+    ['#inspectDoneBtn','✅ 완료','성능 받은 날짜를 지우고 D-day 배지를 없앱니다'],
+    ['#encarReserveBtn','📸 엔카예약알람','엔카 사진촬영 예약 날짜·시간을 정합니다\n· 시간이 되면 알림 팝업 · 칸에 예약시간 표시'],
+    ['#encarCancelInlineBtn','🗑️ 예약취소','이 차량의 엔카 사진 예약을 취소합니다'],
+    ['#encarDoneInlineBtn','✅ 사진완료','엔카 사진촬영을 마친 것으로 표시하고 알림을 끕니다'],
+    ['button[onclick^="_pbSaleDocOpen"]','🧾 판매확인서','판매확인서를 만들어 공유·미리보기·다운로드·인쇄합니다'],
+    ['button[onclick^="pickDocCat(\'reg\')"]','📘 등록증 추가','자동차등록증 파일(PDF·사진)을 이 칸에 첨부합니다'],
+    ['button[onclick^="pickDocCat(\'insp\')"]','📗 점검표 추가','성능점검표 파일(PDF·사진)을 이 칸에 첨부합니다'],
+    ['button[onclick^="_pbAllDocsOpen"]','📂 모든서류보기','이 칸에 첨부된 서류 전부를 모아 공유·미리보기·다운로드·인쇄합니다'],
+    ['button[onclick^="pickBundlePdf"]','📚 묶음 자동분리','등록증+점검표가 한 파일로 묶인 PDF·사진을 넣으면\n· 1장은 등록증, 나머지는 점검표로 자동으로 나눠 첨부'],
+    ['button[onclick^="pickDocCat(\'\')"]','📎 기타 추가','등록증·점검표 외의 기타 서류를 첨부합니다'],
+    ['#ownerPanelBtn','👤 차주','차주(담당자) 목록을 열어 골라 넣습니다'],
+    ['#ownerFoldBtn','👥 등록된 차주','자주 쓰는 차주 이름·전화번호 목록을 펼치거나 접습니다\n· 누르면 메모칸에 바로 입력'],
+    ['#ownerEditBtn','✏️ 칩 수정','등록된 차주 이름·전화번호를 고칩니다'],
+    ['#ownerSelBtn','🗑️ 선택삭제','등록된 차주 중 지울 것을 골라 삭제합니다'],
+    ['.owner-add-save','＋ 추가','입력한 차주 이름·전화번호를 목록에 추가합니다'],
+    ['.m-memo-fs-btn','메모 글씨크기','칸에 보이는 메모 글씨 크기를 줄이거나 키웁니다'],
+    ['.mbtn-cancel','닫기','저장하지 않고 편집창을 닫습니다'],
+    ['.mbtn-delete','🗑️ 초기화','이 칸을 빈 칸으로 비웁니다 (확인 후)\n· 차량번호·메모·상태가 지워짐 · 판매 기록은 남지 않음'],
+    ['.mbtn-save','✅ 저장','입력한 내용을 저장합니다 · 모든 기기에 반영'],
+    ['#restoreBtn','↩️ 이전데이터 복원','이 칸을 바꾸기 직전 상태로 되돌립니다'],
+    ['.m-close-btn','✕ 닫기','저장하지 않고 편집창을 닫습니다'],
+    ['#pbSoldBtn','💰 판매기록','판매완료로 처리한 차량 기록을 찾습니다\n· 차량번호(4자리 이상)·차주·알선딜러 이름으로 검색\n· 3년간 보관 · 검색할 때만 서버에서 읽음']
   ];
   function partCtrlTip(el){
     var t='', n=el.previousElementSibling, k=0;
@@ -31289,5 +31322,258 @@ html .slot .slot-empty, html.pb-premium .slot .slot-empty{ opacity:.6 !important
 #pbMonClock .pb7s{height:62%;}
 #pbMonClock .pb7dot{height:100%;margin-left:-2px;}
 </style>
+<style>/* ★(2026-12-21) 판매완료 기록 보관·검색 */
+#pbSoldBtn{flex:0 0 auto;border:1.5px solid #F59E0B;background:#FFFBEB;color:#92400E;font-weight:800;font-size:12px;border-radius:999px;padding:5px 10px;cursor:pointer;white-space:nowrap;font-family:inherit;margin-left:4px;}
+@media (max-width:640px){ #pbSoldBtn{font-size:0;padding:4px 7px;} #pbSoldBtn::before{content:'💰';font-size:14px;} }
+#pbSoldOv{position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.55);display:none;align-items:flex-start;justify-content:center;padding:6vh 10px;}
+#pbSoldOv.show{display:flex;}
+#pbSoldBox{background:#fff;border-radius:16px;width:min(560px,96vw);max-height:86vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.35);font-family:inherit;overflow:hidden;}
+#pbSoldBox .hd{display:flex;align-items:center;gap:8px;padding:14px 16px;background:#0F172A;color:#fff;font-weight:900;font-size:16px;}
+#pbSoldBox .hd button{margin-left:auto;border:none;background:#334155;color:#fff;border-radius:8px;width:30px;height:30px;font-size:15px;cursor:pointer;}
+#pbSoldBox .sr{display:flex;gap:6px;padding:12px 14px;border-bottom:1px solid #E2E8F0;}
+#pbSoldBox .sr input{flex:1;border:2px solid #CBD5E1;border-radius:10px;padding:9px 12px;font-size:15px;font-weight:700;font-family:inherit;outline:none;}
+#pbSoldBox .sr input:focus{border-color:#F59E0B;}
+#pbSoldBox .sr button{border:none;background:#F59E0B;color:#fff;font-weight:900;border-radius:10px;padding:0 16px;font-size:14px;cursor:pointer;font-family:inherit;}
+#pbSoldBox .hint{font-size:11.5px;color:#64748B;padding:6px 16px 0;}
+#pbSoldList{overflow:auto;padding:8px 12px 14px;}
+#pbSoldList .it{border:1.5px solid #FDE68A;background:#FFFBEB;border-radius:12px;padding:10px 12px;margin-top:8px;position:relative;}
+#pbSoldList .it .c{font-size:18px;font-weight:900;color:#0F172A;}
+#pbSoldList .it .d{font-size:12px;color:#92400E;font-weight:800;margin-left:6px;}
+#pbSoldList .it .r{font-size:12.5px;color:#334155;margin-top:4px;line-height:1.55;white-space:pre-wrap;word-break:break-all;}
+#pbSoldList .it .x{position:absolute;top:8px;right:8px;border:none;background:#FEE2E2;color:#B91C1C;border-radius:8px;font-size:12px;font-weight:800;padding:4px 8px;cursor:pointer;font-family:inherit;}
+#pbSoldList .msg{text-align:center;color:#64748B;font-size:13px;padding:18px 0;font-weight:700;}
+</style>
+<script>/* ★(2026-12-21) 판매완료 기록 보관·검색
+   · 칸을 「판매완료」로 저장하면 그 직전 칸 내용(차량번호·차주·전화·메모·키번호·위치·판매일시)을 따로 보관
+   · 「💰 판매기록」에서 차량번호(뒤 4자리) 또는 차주 이름으로 검색
+   · 다운로드 요금 최소화: 평소엔 아무것도 읽지 않음. 검색할 때만 「그 번호/그 이름」 색인 묶음(수십 바이트) + 맞는 기록만 읽음
+     kd_rooms/{코드}/pb_sold_arc/{YYYYMM}/{id}      = 기록 (월별 묶음 → 3년 지난 달은 읽지 않고 통째로 삭제)
+     kd_rooms/{코드}/pb_sold_idx_car/{뒤4자리}/{id} = YYYYMM
+     kd_rooms/{코드}/pb_sold_idx_own/{차주}/{id}    = YYYYMM
+   · 서버를 안 쓰는 로컬 모드: 이 기기(localStorage pb_sold_arc_local)에 최근 2000건 보관 */
+(function(){
+  var KEEP_M=36, LOCAL_KEY='pb_sold_arc_local';
+  function dig(c){ return String(c||'').replace(/[^0-9]/g,''); }
+  function k4(c){ var d=dig(c); return d.length>=4?d.slice(-4):''; }
+  function nkey(s){ return String(s||'').replace(/[\s.#$\[\]\/]/g,'').toLowerCase().slice(0,40); }
+  function ym(t){ var d=new Date(t); return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2); }
+  function room(){ try{ return (typeof fbSlotsRef!=='undefined' && fbSlotsRef) ? fbSlotsRef.parent : null; }catch(e){ return null; } }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function fmt(t){ var d=new Date(t); return d.getFullYear()+'.'+(d.getMonth()+1)+'.'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+  function loc(idx){
+    try{ var pl=_gidxToPartLocal(idx); if(!pl) return ''; var cols=PART_COL_COUNTS[pl.part-1]||COLS_PER_PART;
+      var c=(pl.local%cols)+1, r=Math.floor(pl.local/cols)+1; return pl.part+'.PART · '+getColName(pl.part,c)+' · '+r+'행'; }catch(e){ return ''; }
+  }
+  function localList(){ try{ return JSON.parse(localStorage.getItem(LOCAL_KEY)||'[]')||[]; }catch(e){ return []; } }
+  function localSave(a){ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(a.slice(-2000))); }catch(e){} }
+
+  function record(prev, idx){
+    var car=String(prev.car||'').trim(); if(!car) return;
+    var at=Date.now(), rec={car:car, at:at};
+    var own=String(prev.owner||'').trim(), ph=String(prev.ownerPhone||'').trim(), memo=String(prev.memo||'').trim(), num=String(prev.num||'').trim(), lc=loc(idx);
+    if(own) rec.owner=own; if(ph) rec.ph=ph; if(memo) rec.memo=memo.slice(0,300); if(num && num!=='0') rec.num=num; if(lc) rec.loc=lc;
+    var dp=window._pbSaleDealerPending||{}; window._pbSaleDealerPending=null; if(typeof dp==='string') dp={n:dp}; if(String(dp.n||'').trim()) rec.dealer=String(dp.n).trim().slice(0,40); if(String(dp.c||'').trim()) rec.dcomp=String(dp.c).trim().slice(0,40); if(String(dp.p||'').trim()) rec.dph=String(dp.p).trim().slice(0,20);   /* ★(2026-12-21b) 알선딜러 이름·상사·전화 */   /* ★(2026-12-21) 판매완료 알선딜러 */
+    var id=(k4(car)||'x')+'_'+at+'_'+Math.random().toString(36).slice(2,5), m=ym(at);
+    rec.id=id;
+    var rt=room();
+    if(rt){
+      var upd={}; upd['pb_sold_arc/'+m+'/'+id]=rec;
+      if(k4(car)) upd['pb_sold_idx_car/'+k4(car)+'/'+id]=m;
+      var nk=nkey(own); if(nk) upd['pb_sold_idx_own/'+nk+'/'+id]=m;
+      var nd=nkey(rec.dealer); if(nd) upd['pb_sold_idx_dlr/'+nd+'/'+id]=m;
+      var ncp=nkey(rec.dcomp); if(ncp && ncp!==nd) upd['pb_sold_idx_dlr/'+ncp+'/'+id]=m;
+      try{ rt.update(upd).catch(function(e){ console.warn('[판매기록] 저장 실패',e); keepLocal(rec); }); }catch(e){ keepLocal(rec); }
+    } else keepLocal(rec);
+  }
+  function keepLocal(rec){ var a=localList(); a.push(rec); localSave(a); }
+
+  function install(){
+    var o=window.saveSlot; if(typeof o!=='function' || o._pbSoldArc) return;
+    var w=function(){
+      var idx=null, prev=null, sale=false;
+      try{ idx=activeSlot; sale=(selectedStatus==='sale'); var s0=(typeof getSlots==='function')?(getSlots()||{}):{}; prev=s0[idx]?JSON.parse(JSON.stringify(s0[idx])):null; }catch(e){}
+      var r=o.apply(this, arguments);
+      try{
+        if(sale && prev && String(prev.car||'').trim()){
+          var s1=getSlots()||{}; var now=String((s1[idx]&&s1[idx].car)||'').trim();
+          if(!now) record(prev, idx);
+        }
+      }catch(e){}
+      return r;
+    };
+    Object.keys(o).forEach(function(k){ w[k]=o[k]; }); w._pbSoldArc=1; window.saveSlot=w;
+  }
+
+  /* ── 3년 지난 달 정리: 읽지 않고 그 달 묶음만 삭제 (30일에 한 번) ── */
+  function cleanup(){
+    try{
+      var rt=room(); if(!rt) return;
+      var LK='pb_sold_arc_clean', last=parseInt(localStorage.getItem(LK)||'0',10)||0;
+      if(Date.now()-last<30*24*3600*1000) return;
+      localStorage.setItem(LK, String(Date.now()));
+      var upd={}, d=new Date(); d.setDate(1);
+      for(var i=0;i<KEEP_M+12;i++){ if(i>=KEEP_M) upd['pb_sold_arc/'+d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)]=null; d.setMonth(d.getMonth()-1); }
+      rt.update(upd).catch(function(){});
+    }catch(e){}
+  }
+  function oldestYm(){ var d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-KEEP_M+1); return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2); }
+
+  /* ── 검색 ── */
+  function search(q){
+    q=String(q||'').trim();
+    var d=dig(q), byCar=(d.length>=4), nk=nkey(q);
+    if(!byCar && !nk) return Promise.resolve({err:'차량번호 4자리 이상 또는 차주·알선딜러 이름을 입력해 주세요'});
+    if(!byCar && /^\d+$/.test(q)) return Promise.resolve({err:'차량번호는 4자리 이상 입력해 주세요'});
+    var rt=room(), lst=localList();
+    var fromLocal=lst.filter(function(r){ return byCar ? (dig(r.car).slice(-d.length)===d || dig(r.car).indexOf(d)>=0) : (nkey(r.owner).indexOf(nk)===0 || nkey(r.dealer).indexOf(nk)===0 || nkey(r.dcomp).indexOf(nk)===0); });
+    if(!rt) return Promise.resolve({list:fromLocal});
+    var p;
+    if(byCar){ p=rt.child('pb_sold_idx_car/'+d.slice(-4)).once('value'); }
+    else { p=Promise.all(['pb_sold_idx_own','pb_sold_idx_dlr'].map(function(ix){ return rt.child(ix).orderByKey().startAt(nk).endAt(nk+'\uf8ff').limitToFirst(30).once('value').then(function(s){ var v=s.val()||{}, o={}; Object.keys(v).forEach(function(nm){ o[ix+'|'+nm]=v[nm]; }); return o; }); })).then(function(a){ var all=Object.assign({},a[0],a[1]); return {val:function(){ return all; }}; }); }
+    return p.then(function(s){
+      var v=s.val()||{}, refs=[], old=oldestYm(), clean={}, seenId={};
+      if(byCar){ Object.keys(v).forEach(function(id){ refs.push([id, v[id], 'pb_sold_idx_car/'+d.slice(-4)+'/'+id]); }); }
+      else { Object.keys(v).forEach(function(nm){ var g=v[nm]||{}, sp=nm.split('|'); Object.keys(g).forEach(function(id){ if(seenId[id]) return; seenId[id]=1; refs.push([id, g[id], sp[0]+'/'+sp.slice(1).join('|')+'/'+id]); }); }); }
+      refs=refs.filter(function(x){ if(String(x[1])<old){ clean[x[2]]=null; return false; } return true; });
+      refs.sort(function(a,b){ return b[0].split('_')[1]-a[0].split('_')[1]; }); refs=refs.slice(0,40);
+      return Promise.all(refs.map(function(x){ return rt.child('pb_sold_arc/'+x[1]+'/'+x[0]).once('value').then(function(s2){ var r=s2.val(); if(!r){ clean[x[2]]=null; return null; } r._m=x[1]; return r; }).catch(function(){ return null; }); }))
+        .then(function(arr){
+          if(Object.keys(clean).length) rt.update(clean).catch(function(){});
+          var list=arr.filter(Boolean);
+          if(byCar) list=list.filter(function(r){ return dig(r.car).indexOf(d)>=0; });
+          var seen={}; list.concat(fromLocal).forEach(function(r){ seen[r.id||(r.car+r.at)]=r; });
+          return {list:Object.keys(seen).map(function(k){ return seen[k]; })};
+        });
+    });
+  }
+  function del(r){
+    if(!confirm('이 판매 기록을 삭제할까요?\n'+r.car+' ('+fmt(r.at)+')')) return;
+    var rt=room();
+    if(rt && r._m){ var u={}; u['pb_sold_arc/'+r._m+'/'+r.id]=null; if(k4(r.car)) u['pb_sold_idx_car/'+k4(r.car)+'/'+r.id]=null; if(nkey(r.owner)) u['pb_sold_idx_own/'+nkey(r.owner)+'/'+r.id]=null; if(nkey(r.dealer)) u['pb_sold_idx_dlr/'+nkey(r.dealer)+'/'+r.id]=null; if(nkey(r.dcomp)) u['pb_sold_idx_dlr/'+nkey(r.dcomp)+'/'+r.id]=null; rt.update(u).catch(function(){}); }
+    localSave(localList().filter(function(x){ return (x.id||'')!==(r.id||'') || x.at!==r.at; }));
+    run();
+  }
+
+  /* ── 화면 ── */
+  function ov(){
+    var o=document.getElementById('pbSoldOv'); if(o) return o;
+    o=document.createElement('div'); o.id='pbSoldOv';
+    o.innerHTML='<div id="pbSoldBox"><div class="hd">💰 판매완료 기록 검색<button type="button" title="닫기">✕</button></div>'
+      +'<div class="sr"><input id="pbSoldQ" type="text" maxlength="20" placeholder="차량번호(4자리 이상) · 차주 · 딜러 · 상사 이름"><button type="button" id="pbSoldGo">검색</button></div>'
+      +'<div class="hint">판매완료로 처리한 차량의 마지막 정보를 3년간 보관합니다 · 검색할 때만 서버에서 읽습니다</div>'
+      +'<div id="pbSoldList"><div class="msg">검색어를 입력해 주세요</div></div></div>';
+    document.body.appendChild(o);
+    o.addEventListener('click', function(e){ if(e.target===o) close(); });
+    o.querySelector('.hd button').onclick=close;
+    document.getElementById('pbSoldGo').onclick=run;
+    document.getElementById('pbSoldQ').addEventListener('keydown', function(e){ if(e.key==='Enter') run(); if(e.key==='Escape') close(); });
+    return o;
+  }
+  function open(q){ var o=ov(); o.classList.add('show'); var i=document.getElementById('pbSoldQ'); if(q!=null) i.value=q; setTimeout(function(){ i.focus(); i.select(); },50); if(i.value.trim()) run(); }
+  function close(){ var o=document.getElementById('pbSoldOv'); if(o) o.classList.remove('show'); }
+  var _seq=0;
+  function run(){
+    var q=document.getElementById('pbSoldQ').value, L=document.getElementById('pbSoldList'), my=++_seq;
+    L.innerHTML='<div class="msg">⏳ 찾는 중…</div>';
+    search(q).then(function(res){
+      if(my!==_seq) return;
+      if(res.err){ L.innerHTML='<div class="msg">'+esc(res.err)+'</div>'; return; }
+      var a=(res.list||[]).sort(function(x,y){ return (y.at||0)-(x.at||0); });
+      if(!a.length){ L.innerHTML='<div class="msg">「'+esc(q)+'」 판매완료 기록이 없습니다</div>'; return; }
+      L.innerHTML='<div class="msg" style="padding:4px 0;text-align:left;">'+a.length+'건</div>'+a.map(function(r,i){
+        var lines=[];
+        if(r.owner||r.ph) lines.push('👤 '+esc(r.owner||'')+(r.ph?'  📞 '+esc(r.ph):''));
+        if(r.loc) lines.push('📍 '+esc(r.loc)+(r.num?'  🔑 '+esc(r.num):''));
+        else if(r.num) lines.push('🔑 키번호 '+esc(r.num));
+        if(r.dealer||r.dcomp||r.dph) lines.push('🤝 알선딜러: '+esc([r.dealer,r.dcomp,r.dph].filter(function(x){ return x; }).join('/')));
+        if(r.memo) lines.push('📝 '+esc(r.memo));
+        return '<div class="it"><button class="x" type="button" data-i="'+i+'">삭제</button><span class="c">'+esc(r.car)+'</span><span class="d">💰 '+fmt(r.at)+' 판매완료</span><div class="r">'+lines.join('\n')+'</div></div>';
+      }).join('');
+      L.querySelectorAll('.x').forEach(function(b){ b.onclick=function(){ del(a[+b.getAttribute('data-i')]); }; });
+    }).catch(function(e){ if(my===_seq) L.innerHTML='<div class="msg">⚠️ 서버에서 읽지 못했습니다. 연결을 확인해 주세요</div>'; console.warn(e); });
+  }
+  function addBtn(){
+    if(document.getElementById('pbSoldBtn')) return true;
+    var w=document.querySelector('.search-row1 .search-wrap'); if(!w) return false;
+    var b=document.createElement('button'); b.type='button'; b.id='pbSoldBtn'; b.textContent='💰 판매기록';
+    b.onclick=function(){ var s=document.getElementById('searchInput'); open(s && s.value.trim() ? s.value.trim() : null); };
+    w.parentNode.insertBefore(b, w.nextSibling); return true;
+  }
+  window._pbSoldOpen=open; window._pbSoldSearch=search;
+  try{ if(/[?&](monitor|car)=/.test(location.search)) return; }catch(e){}
+  install(); addBtn();
+  window.addEventListener('load', function(){ install(); addBtn(); setTimeout(cleanup, 20000); });
+  var n=0, t=setInterval(function(){ install(); if(addBtn() || ++n>20) clearInterval(t); }, 500);
+})();
+</script>
+<style>/* ★(2026-12-21) 판매완료 알선딜러 · ★(2026-12-21b) 알선딜러 이름·상사·전화 */
+.mini-confirm-box.pb-sale{width:min(380px,94vw) !important;}
+#pbSaleDealerWrap{width:100%;display:none;flex-direction:column;gap:6px;}
+.mini-confirm-box.pb-sale #pbSaleDealerWrap{display:flex;}
+#pbSaleDealerWrap label{font-size:12px;font-weight:800;color:#475569;}
+#pbSaleDealerWrap .row{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+#pbSaleDealerWrap input{width:100%;box-sizing:border-box;border:2px solid #CBD5E1;border-radius:10px;padding:8px 10px;font-size:14px;font-weight:700;font-family:inherit;outline:none;}
+#pbSaleDealerWrap input:focus{border-color:#2563EB;}
+#pbSaleDealerChips{display:flex;flex-wrap:wrap;gap:5px;}
+#pbSaleDealerChips button{border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;}
+.mini-confirm-box.pb-sale .mini-confirm-msg{font-size:15px;}
+.mini-confirm-box.pb-sale .mini-confirm-msg small{display:block;font-size:12px;font-weight:700;color:#64748B;line-height:1.6;margin-top:6px;text-align:left;}
+</style>
+<script>/* ★(2026-12-21) 판매완료 알선딜러 — 판매완료 확인창에 「알선딜러 이름 · 상사 · 전화번호」 입력(모두 선택) + 최근 딜러 10명 칩(이 기기) */
+(function(){
+  var LK='pb_sale_dealers_recent';
+  function recent(){ try{ var a=JSON.parse(localStorage.getItem(LK)||'[]')||[]; return a.map(function(x){ return (typeof x==='string')?{n:x}:x; }).filter(function(x){ return x&&(x.n||x.c||x.p); }); }catch(e){ return []; } }
+  function same(a,b){ return (a.n||'')===(b.n||'') && (a.c||'')===(b.c||''); }
+  function remember(o){ if(!o || !(o.n||o.c||o.p)) return; var a=recent().filter(function(x){ return !same(x,o); }); a.unshift(o); try{ localStorage.setItem(LK, JSON.stringify(a.slice(0,10))); }catch(e){} }
+  function $(id){ return document.getElementById(id); }
+  function ensure(){
+    var box=document.querySelector('#miniConfirmOv .mini-confirm-box'); if(!box) return null;
+    if(!$('pbSaleDealerWrap')){
+      var w=document.createElement('div'); w.id='pbSaleDealerWrap';
+      w.innerHTML='<label>🤝 알선(판매) 딜러 <span style="font-weight:600;color:#94A3B8;">— 홍길동/ㅇㅇ상사/전화번호 (선택 입력)</span></label><!-- ★(2026-12-21c) 딜러 표시 홍길동/ㅇㅇ상사/전화번호 -->'
+        +'<div class="row"><input id="pbSaleDealer" type="text" maxlength="40" placeholder="홍길동" autocomplete="off"><input id="pbSaleDealerCo" type="text" maxlength="40" placeholder="ㅇㅇ상사" autocomplete="off"></div>'
+        +'<input id="pbSaleDealerPh" type="tel" inputmode="tel" maxlength="20" placeholder="전화번호" autocomplete="off">'
+        +'<div id="pbSaleDealerChips"></div>';
+      box.insertBefore(w, box.querySelector('.mini-confirm-btns'));
+      ['pbSaleDealer','pbSaleDealerCo','pbSaleDealerPh'].forEach(function(id){ $(id).addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); try{ miniConfirmOk(); }catch(x){} } }); });
+    }
+    return box;
+  }
+  function install(){
+    if(typeof window.confirmSale!=='function' || window.confirmSale._pbDl) return;
+    var oc=window.confirmSale;
+    var nc=function(){
+      var r=oc.apply(this, arguments);
+      try{
+        if(_miniConfirmType!=='sale') return r;
+        var box=ensure(); if(!box) return r;
+        box.classList.add('pb-sale');
+        $('miniConfirmMsg').innerHTML='판매완료 처리할까요?<small>· 이 칸의 차량번호·키번호·메모가 비워집니다<br>· 첨부 서류는 삭제됩니다<br>· 차량 정보는 「💰 판매기록」에 보관됩니다</small>';
+        $('pbSaleDealer').value=''; $('pbSaleDealerCo').value=''; $('pbSaleDealerPh').value='';
+        var ch=$('pbSaleDealerChips'); ch.innerHTML='';
+        recent().forEach(function(o){ var b=document.createElement('button'); b.type='button'; b.textContent=[o.n,o.c,o.p].filter(function(x){ return x; }).join('/'); b.title=b.textContent; b.onclick=function(){ $('pbSaleDealer').value=o.n||''; $('pbSaleDealerCo').value=o.c||''; $('pbSaleDealerPh').value=o.p||''; }; ch.appendChild(b); });
+      }catch(e){}
+      return r;
+    };
+    Object.keys(oc).forEach(function(k){ nc[k]=oc[k]; }); nc._pbDl=1; window.confirmSale=nc; try{ confirmSale=nc; }catch(e){}
+    var ok=window.miniConfirmOk;
+    if(typeof ok==='function' && !ok._pbDl){
+      var nk=function(){
+        try{
+          if(_miniConfirmType==='sale' && $('pbSaleDealer')){
+            var o={n:$('pbSaleDealer').value.trim(), c:$('pbSaleDealerCo').value.trim(), p:$('pbSaleDealerPh').value.trim()};
+            window._pbSaleDealerPending=o; remember(o);
+          } else window._pbSaleDealerPending=null;
+        }catch(e){}
+        return ok.apply(this, arguments);
+      };
+      Object.keys(ok).forEach(function(k){ nk[k]=ok[k]; }); nk._pbDl=1; window.miniConfirmOk=nk; try{ miniConfirmOk=nk; }catch(e){}
+    }
+  }
+  install(); window.addEventListener('load', install);
+  var _mo=new MutationObserver(function(){ try{ if(_miniConfirmType!=='sale'){ var b=document.querySelector('#miniConfirmOv .mini-confirm-box'); if(b) b.classList.remove('pb-sale'); } }catch(e){} });
+  try{ _mo.observe(document.getElementById('miniConfirmOv'), {attributes:true, attributeFilter:['class']}); }catch(e){}
+})();
+</script>
 </body>
 </html>
