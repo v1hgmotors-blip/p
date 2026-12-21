@@ -1,6 +1,100 @@
 <!DOCTYPE html>
 <html lang="ko">
-<head><meta charset="UTF-8">
+<head>
+<script>/* ★(2026-12-21) ntfy 전송 방식 보정 · ★(2026-12-21c) ntfy 서버 대신발송
+   ntfy.sh가 브라우저 앱에서 직접 보내는 요청을 차단함(403 · {"code":40399,"error":"blocked"} — 웹주소·파일 모두)
+   → ntfy.sh 로 보내는 POST/PUT 을 가로채 Firebase kd_rooms/{코드}/ntfy_queue 에 기록 → 알림톡 서버(onNtfyQueue)가 대신 전송
+   · 알림 문구·제목·우선순위·태그·버튼(Click/Actions)·사진 첨부·JSON 발행 모두 그대로 전달
+   · 서버 결과(sent/dup/failed)를 기다려 진짜 성공/실패를 돌려줌 (25초 안에 답이 없으면 504 = 서버 미배포·연결 문제)
+   · 여러 기기가 같은 알림을 동시에 보내도 서버가 1번만 보냄 (dk)
+   · Firebase 를 안 쓰는 경우에만 예전처럼 직접 전송 시도
+   · ntfy.sh 이외 주소·GET(구독)은 전혀 건드리지 않음 */
+(function(){
+  if(window._pbNtfyShim || typeof window.fetch!=='function') return; window._pbNtfyShim=2;
+  var HOSTS=['ntfy.sh'], of=window.fetch;
+  var MAP={title:'title',priority:'priority',tags:'tags',tag:'tags',click:'click',filename:'filename',message:'message',actions:'actions',action:'actions',icon:'icon',attach:'attach',delay:'delay',email:'email',markdown:'markdown',cache:'cache',firebase:'firebase',call:'call',
+    t:'title',p:'priority',ta:'tags',m:'message',f:'filename',a:'attach',
+    'x-title':'title','x-priority':'priority','x-tags':'tags','x-click':'click','x-filename':'filename','x-message':'message','x-actions':'actions','x-icon':'icon','x-attach':'attach','x-delay':'delay','x-email':'email','x-markdown':'markdown','x-cache':'cache','x-firebase':'firebase','x-call':'call'};
+  window._pbNtfyHosts=HOSTS;
+  function rdb(){
+    try{ if(typeof fbDb!=='undefined' && fbDb) return fbDb; }catch(e){}
+    try{ if(typeof _ss!=='undefined' && _ss && _ss.fbDb) return _ss.fbDb; }catch(e){}
+    try{ if(window.firebase && firebase.apps && firebase.apps.length && typeof firebase.database==='function') return firebase.database(); }catch(e){}
+    return null;
+  }
+  function rcode(){
+    var c='';
+    try{ if(typeof _getCode==='function') c=_getCode(); }catch(e){}
+    try{ if(!c && typeof _pbCode==='function') c=_pbCode(); }catch(e){}
+    try{ if(!c && typeof LS_CODE!=='undefined') c=localStorage.getItem(LS_CODE)||''; }catch(e){}
+    try{ if(!c) c=localStorage.getItem('kd_sync_code')||localStorage.getItem('pb_fb_code')||''; }catch(e){}
+    try{ if(!c && typeof _PB_DEFAULTS!=='undefined' && _PB_DEFAULTS) c=_PB_DEFAULTS.code||''; }catch(e){}
+    try{ if(!c && typeof HG_DEFAULT!=='undefined' && HG_DEFAULT) c=HG_DEFAULT.CODE||''; }catch(e){}
+    c=String(c||'').replace(/[^a-zA-Z0-9_\-]/g,'');
+    return (c && c!=='default') ? c : '';
+  }
+  function h32(s){ var h=2166136261; for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36); }
+  function b64(blob){ return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ var s=String(r.result||''); res(s.slice(s.indexOf(',')+1)); }; r.onerror=function(){ rej(r.error); }; r.readAsDataURL(blob); }); }
+  function resp(st, txt, extra){ return new Response(JSON.stringify(Object.assign({relay:true}, extra||{})), {status:st, statusText:txt, headers:{'Content-Type':'application/json','X-Pb-Ntfy':'relay'}}); }
+  function direct(self, args, u, init){   /* Firebase 미사용일 때만: 단순 요청으로 직접 시도 */
+    try{
+      var n2=Object.assign({}, init||{}), keep=new Headers(), ct='';
+      new Headers((init&&init.headers)||{}).forEach(function(v,k){ var lk=k.toLowerCase(); if(MAP[lk]){ if(!u.searchParams.has(MAP[lk])) u.searchParams.set(MAP[lk], v); } else if(lk==='content-type') ct=v; else if(lk==='authorization') keep.set(k,v); });
+      var b=n2.body; if(typeof Blob!=='undefined' && b instanceof Blob && b.type) n2.body=new Blob([b]); else if(b!=null && typeof b==='string') keep.set('Content-Type','text/plain;charset=UTF-8');
+      n2.headers=keep; return of.call(self, u.toString(), n2);
+    }catch(e){ return of.apply(self, args); }
+  }
+  window.fetch=function(input, init){
+    var self=this, args=arguments;
+    try{
+      if(typeof input!=='string') return of.apply(self, args);
+      var m=String((init&&init.method)||'GET').toUpperCase();
+      if(m!=='POST' && m!=='PUT') return of.apply(self, args);
+      var u=new URL(input, location.href);
+      if(HOSTS.indexOf(u.hostname)<0) return of.apply(self, args);
+      var db=rdb(), code=rcode();
+      if(!db || !code) return direct(self, args, u, init);
+      var q={}, ct='', topic=decodeURIComponent(u.pathname.replace(/^\/+|\/+$/g,'').split('/')[0]||'');
+      u.searchParams.forEach(function(v,k){ var mk=MAP[k.toLowerCase()]; if(mk && q[mk]==null) q[mk]=v; });
+      new Headers((init&&init.headers)||{}).forEach(function(v,k){ var lk=k.toLowerCase(); if(MAP[lk]){ if(q[MAP[lk]]==null) q[MAP[lk]]=v; } else if(lk==='content-type') ct=v; });
+      var body=init?init.body:null;
+      var entry={status:'pending', t:Date.now()};
+      var prep;
+      if(!topic){   /* 루트 JSON 발행 */
+        var js=null; try{ js=JSON.parse(String(body||'')); }catch(e){}
+        if(!js || !js.topic) return direct(self, args, u, init);
+        entry.json=js; entry.topic=String(js.topic);
+        prep=Promise.resolve(String(js.topic)+'|'+String(js.title||'')+'|'+String(js.message||''));
+      } else {
+        entry.topic=topic; entry.q=q;
+        if(typeof Blob!=='undefined' && body instanceof Blob){
+          if(body.size>6*1024*1024) return Promise.resolve(resp(413,'Too Large',{error:'첨부가 너무 큼(6MB 초과)'}));
+          prep=b64(body).then(function(s){ entry.att=s; return topic+'|'+(q.title||'')+'|'+(q.message||'')+'|'+s.length+'|'+s.slice(0,64); });
+        } else {
+          if(body!=null) entry.body=String(body).slice(0,4000);
+          prep=Promise.resolve(topic+'|'+(q.title||'')+'|'+(q.message||'')+'|'+(entry.body||''));
+        }
+      }
+      return prep.then(function(sig){
+        entry.dk=h32(sig)+'_'+Math.floor(Date.now()/110000);
+        var ref=db.ref('kd_rooms/'+code+'/ntfy_queue').push();
+        return new Promise(function(resolve){
+          var done=false, sref=ref.child('status'), tm=null;
+          function fin(r){ if(done) return; done=true; clearTimeout(tm); try{ sref.off('value', onv); }catch(e){} resolve(r); }
+          function onv(s){
+            var v=s.val();
+            if(v==='sent' || v==='dup') fin(resp(200,'OK',{status:v}));
+            else if(v==='failed'){ ref.once('value').then(function(x){ var d=x.val()||{}; fin(resp(d.http && d.http>=400 ? d.http : 502, 'Relay Failed', {error:d.error||''})); }, function(){ fin(resp(502,'Relay Failed')); }); }
+          }
+          tm=setTimeout(function(){ fin(resp(504,'Relay Timeout',{error:'알림톡 서버 응답 없음(서버 미배포 또는 연결 문제)'})); }, 25000);
+          ref.set(entry).then(function(){ sref.on('value', onv); }, function(e){ fin(resp(503,'Queue Write Failed',{error:String(e&&e.message||e)})); });
+        });
+      }, function(e){ return resp(400,'Bad Request',{error:String(e&&e.message||e)}); });
+    }catch(e){ return of.apply(self, args); }
+  };
+})();
+</script>
+<meta charset="UTF-8">
 <script>
 /* ══════════════════════════════════════════════════════════════════
    ★ 앱별 저장공간 분리 (멀티-앱 격리)  ─ 반드시 다른 모든 코드보다 먼저 실행
@@ -31341,6 +31435,7 @@ html .slot .slot-empty, html.pb-premium .slot .slot-empty{ opacity:.6 !important
 #pbSoldList .it .d{font-size:12px;color:#92400E;font-weight:800;margin-left:6px;}
 #pbSoldList .it .r{font-size:12.5px;color:#334155;margin-top:4px;line-height:1.55;white-space:pre-wrap;word-break:break-all;}
 #pbSoldList .it .x{position:absolute;top:8px;right:8px;border:none;background:#FEE2E2;color:#B91C1C;border-radius:8px;font-size:12px;font-weight:800;padding:4px 8px;cursor:pointer;font-family:inherit;}
+#pbSoldList .it .dl{margin-top:7px;padding-top:7px;border-top:1.5px dashed #F59E0B;font-size:12.5px;color:#1D4ED8;font-weight:800;word-break:break-all;}
 #pbSoldList .msg{text-align:center;color:#64748B;font-size:13px;padding:18px 0;font-weight:700;}
 </style>
 <script>/* ★(2026-12-21) 판매완료 기록 보관·검색
@@ -31485,9 +31580,9 @@ html .slot .slot-empty, html.pb-premium .slot .slot-empty{ opacity:.6 !important
         if(r.owner||r.ph) lines.push('👤 '+esc(r.owner||'')+(r.ph?'  📞 '+esc(r.ph):''));
         if(r.loc) lines.push('📍 '+esc(r.loc)+(r.num?'  🔑 '+esc(r.num):''));
         else if(r.num) lines.push('🔑 키번호 '+esc(r.num));
-        if(r.dealer||r.dcomp||r.dph) lines.push('🤝 알선딜러: '+esc([r.dealer,r.dcomp,r.dph].filter(function(x){ return x; }).join('/')));
-        if(r.memo) lines.push('📝 '+esc(r.memo));
-        return '<div class="it"><button class="x" type="button" data-i="'+i+'">삭제</button><span class="c">'+esc(r.car)+'</span><span class="d">💰 '+fmt(r.at)+' 판매완료</span><div class="r">'+lines.join('\n')+'</div></div>';
+        if(r.memo) lines.push('📝 '+esc(r.memo));   /* ★(2026-12-21d) 판매기록 차주/딜러 구분선 · 최근딜러 버튼 없앰: 차주 정보(차주·위치·메모) ─ 구분선 ─ 알선딜러 */
+        var dlr=(r.dealer||r.dcomp||r.dph) ? '<div class="dl">🤝 알선딜러: '+esc([r.dealer,r.dcomp,r.dph].filter(function(x){ return x; }).join('/'))+'</div>' : '';
+        return '<div class="it"><button class="x" type="button" data-i="'+i+'">삭제</button><span class="c">'+esc(r.car)+'</span><span class="d">💰 '+fmt(r.at)+' 판매완료</span><div class="r">'+lines.join('\n')+'</div>'+dlr+'</div>';
       }).join('');
       L.querySelectorAll('.x').forEach(function(b){ b.onclick=function(){ del(a[+b.getAttribute('data-i')]); }; });
     }).catch(function(e){ if(my===_seq) L.innerHTML='<div class="msg">⚠️ 서버에서 읽지 못했습니다. 연결을 확인해 주세요</div>'; console.warn(e); });
@@ -31514,7 +31609,7 @@ html .slot .slot-empty, html.pb-premium .slot .slot-empty{ opacity:.6 !important
 #pbSaleDealerWrap .row{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
 #pbSaleDealerWrap input{width:100%;box-sizing:border-box;border:2px solid #CBD5E1;border-radius:10px;padding:8px 10px;font-size:14px;font-weight:700;font-family:inherit;outline:none;}
 #pbSaleDealerWrap input:focus{border-color:#2563EB;}
-#pbSaleDealerChips{display:flex;flex-wrap:wrap;gap:5px;}
+#pbSaleDealerChips{display:none !important;flex-wrap:wrap;gap:5px;}
 #pbSaleDealerChips button{border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;}
 .mini-confirm-box.pb-sale .mini-confirm-msg{font-size:15px;}
 .mini-confirm-box.pb-sale .mini-confirm-msg small{display:block;font-size:12px;font-weight:700;color:#64748B;line-height:1.6;margin-top:6px;text-align:left;}
@@ -31551,7 +31646,7 @@ html .slot .slot-empty, html.pb-premium .slot .slot-empty{ opacity:.6 !important
         $('miniConfirmMsg').innerHTML='판매완료 처리할까요?<small>· 이 칸의 차량번호·키번호·메모가 비워집니다<br>· 첨부 서류는 삭제됩니다<br>· 차량 정보는 「💰 판매기록」에 보관됩니다</small>';
         $('pbSaleDealer').value=''; $('pbSaleDealerCo').value=''; $('pbSaleDealerPh').value='';
         var ch=$('pbSaleDealerChips'); ch.innerHTML='';
-        recent().forEach(function(o){ var b=document.createElement('button'); b.type='button'; b.textContent=[o.n,o.c,o.p].filter(function(x){ return x; }).join('/'); b.title=b.textContent; b.onclick=function(){ $('pbSaleDealer').value=o.n||''; $('pbSaleDealerCo').value=o.c||''; $('pbSaleDealerPh').value=o.p||''; }; ch.appendChild(b); });
+        if(false) recent().forEach(function(o){ var b=document.createElement('button'); b.type='button'; b.textContent=[o.n,o.c,o.p].filter(function(x){ return x; }).join('/'); b.title=b.textContent; b.onclick=function(){ $('pbSaleDealer').value=o.n||''; $('pbSaleDealerCo').value=o.c||''; $('pbSaleDealerPh').value=o.p||''; }; ch.appendChild(b); });
       }catch(e){}
       return r;
     };
