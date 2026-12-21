@@ -3370,12 +3370,29 @@ html.pb-mon-early.pb-mon-wait::before{content:'';position:fixed;inset:0;z-index:
         <button type="button" onclick="_encarLeadStep(5)" style="width:30px;height:28px;border:none;border-radius:7px;background:#FED7AA;color:#9A3412;font-size:16px;font-weight:900;cursor:pointer;">+</button>
       </span>
     </div>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:#FFF7ED;border:1px solid #FED7AA;border-radius:10px;padding:6px 8px;margin:-4px 0 10px;" title="토픽·팝업 시작부터 예약 10분 전까지 이 간격으로 보냅니다 (10분 전부터는 2분마다)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:#FFF7ED;border:1px solid #FED7AA;border-radius:10px;padding:6px 8px;margin:-4px 0 10px;" title="토픽·팝업 시작부터 예약 10분 전까지 이 간격으로 보냅니다 (10분 전부터는 아래 「임박 간격」)">
       <span style="font-size:12px;font-weight:900;color:#9A3412;white-space:nowrap;">🔁 반복 간격</span>
       <span style="display:inline-flex;align-items:center;gap:4px;">
         <button type="button" onclick="_encarRepStep(-1)" style="width:30px;height:28px;border:none;border-radius:7px;background:#FED7AA;color:#9A3412;font-size:16px;font-weight:900;cursor:pointer;">−</button>
         <b id="encarRepVal" style="min-width:86px;text-align:center;font-size:13px;color:#7C2D12;">10분마다</b>
         <button type="button" onclick="_encarRepStep(1)" style="width:30px;height:28px;border:none;border-radius:7px;background:#FED7AA;color:#9A3412;font-size:16px;font-weight:900;cursor:pointer;">+</button>
+      </span>
+    </div>
+    <!-- ★(2026-12-21) 엔카 임박·예약후 간격 설정 -->
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:#FFF7ED;border:1px solid #FED7AA;border-radius:10px;padding:6px 8px;margin:-4px 0 10px;" title="예약 10분 전부터 예약 시각까지 이 간격으로 보냅니다 (기본 2분)">
+      <span style="font-size:12px;font-weight:900;color:#9A3412;white-space:nowrap;">⏰ 임박 간격<span style="display:block;font-size:10px;font-weight:700;color:#B45309;">10분 전~예약시각</span><!-- ★(2026-12-21b) 엔카 간격 행 폭 맞춤 --></span>
+      <span style="display:inline-flex;align-items:center;gap:4px;">
+        <button type="button" onclick="_encarSoonStep(-1)" style="width:30px;height:28px;border:none;border-radius:7px;background:#FED7AA;color:#9A3412;font-size:16px;font-weight:900;cursor:pointer;">−</button>
+        <b id="encarSoonVal" style="min-width:86px;text-align:center;font-size:13px;color:#7C2D12;">2분마다</b>
+        <button type="button" onclick="_encarSoonStep(1)" style="width:30px;height:28px;border:none;border-radius:7px;background:#FED7AA;color:#9A3412;font-size:16px;font-weight:900;cursor:pointer;">+</button>
+      </span>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:#FFF7ED;border:1px solid #FED7AA;border-radius:10px;padding:6px 8px;margin:-4px 0 10px;" title="예약 시각이 지난 뒤 「사진완료」를 누르기 전까지(최대 1시간) 이 간격으로 보냅니다 · 「보내지 않음」이면 예약 시각 이후엔 안 보냄 (기본 2분)">
+      <span style="font-size:12px;font-weight:900;color:#9A3412;white-space:nowrap;">⌛ 예약 후 간격<span style="display:block;font-size:10px;font-weight:700;color:#B45309;">예약시각~1시간</span></span>
+      <span style="display:inline-flex;align-items:center;gap:4px;">
+        <button type="button" onclick="_encarAfterStep(-1)" style="width:30px;height:28px;border:none;border-radius:7px;background:#FED7AA;color:#9A3412;font-size:16px;font-weight:900;cursor:pointer;">−</button>
+        <b id="encarAfterVal" style="min-width:86px;text-align:center;font-size:13px;color:#7C2D12;">2분마다</b>
+        <button type="button" onclick="_encarAfterStep(1)" style="width:30px;height:28px;border:none;border-radius:7px;background:#FED7AA;color:#9A3412;font-size:16px;font-weight:900;cursor:pointer;">+</button>
       </span>
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:6px 8px;margin:-4px 0 10px;">
@@ -10870,6 +10887,7 @@ function openEncarModal(){
   try{ _encarLeadPaint((d.encar && d.encar.time && d.encar.lead!=null) ? d.encar.lead : _encarLeadDefault()); }catch(e){}
   try{ _encarPopPaint(); }catch(e){}
   try{ _encarRepPaint((d.encar && d.encar.time && d.encar.rep!=null) ? d.encar.rep : _encarRepDefault()); }catch(e){}
+  try{ _encarSoonPaint((d.encar && d.encar.time && d.encar.soon!=null) ? d.encar.soon : _encarSoonDefault()); _encarAfterPaint((d.encar && d.encar.time && d.encar.after!=null) ? d.encar.after : _encarAfterDefault()); }catch(e){}
   var ec = d.encar || {date:'',time:'',done:false,doneDate:''};
   /* 슬롯 정보 표시 */
   var kn = d.num||String(_encarSlot+1);
@@ -10933,7 +10951,7 @@ function saveEncarReserve(){
   }
   var s = getSlots();
   if(!s[_encarSlot]) s[_encarSlot]={car:'',status:'none',memo:'',disabled:false,num:'0',encar:{date:'',time:'',done:false,doneDate:''}};
-  s[_encarSlot].encar={date:dateStr, time:timeStr, done:false, doneDate:'', lead:_encarLeadCur, rep:_encarRepCur};   /* ★ lead = 토픽·팝업 시작(예약 N분 전) */
+  s[_encarSlot].encar={date:dateStr, time:timeStr, done:false, doneDate:'', lead:_encarLeadCur, rep:_encarRepCur, soon:_encarSoonCur, after:_encarAfterCur};   /* ★ lead = 토픽·팝업 시작(예약 N분 전) */
   saveSlots(s);
   if(fbSlotsRef){var upd={};upd[_encarSlot]=s[_encarSlot];_fbV7Update(upd);}
   refreshSlot(_encarSlot);
@@ -11133,6 +11151,17 @@ var _encarLeadCur = 60;
 var _KD_ENCAR_REP='kd_encar_rep', _ENCAR_REP_STEPS=[1,2,3,5,10,15,20,30,60];
 function _encarRepDefault(){ var v=null; try{ v=parseInt(localStorage.getItem(_KD_ENCAR_REP),10); }catch(e){} return _ENCAR_REP_STEPS.indexOf(v)>=0 ? v : 10; }
 function _encarRepOf(ec){ var v=ec && ec.rep!=null ? parseInt(ec.rep,10) : NaN; return (v>=1 && v<=60) ? v : 10; }
+/* ★(2026-12-21) 엔카 임박·예약후 간격 설정: 임박 간격(10분 전~예약시각) · 예약 후 간격(예약시각~1시간, 0=보내지 않음) — 기본 둘 다 2분(예전과 같음) */
+var _KD_ENCAR_SOON='kd_encar_soon', _KD_ENCAR_AFTER='kd_encar_after', _ENCAR_SOON_STEPS=[1,2,3,5,10], _ENCAR_AFTER_STEPS=[0,1,2,3,5,10,15,20,30,60];
+var _encarSoonCur=2, _encarAfterCur=2;
+function _encarSoonDefault(){ var v=NaN; try{ v=parseInt(localStorage.getItem(_KD_ENCAR_SOON),10); }catch(e){} return _ENCAR_SOON_STEPS.indexOf(v)>=0 ? v : 2; }
+function _encarAfterDefault(){ var v=NaN; try{ var r=localStorage.getItem(_KD_ENCAR_AFTER); if(r!=null) v=parseInt(r,10); }catch(e){} return _ENCAR_AFTER_STEPS.indexOf(v)>=0 ? v : 2; }
+function _encarSoonOf(ec){ var v=ec && ec.soon!=null ? parseInt(ec.soon,10) : NaN; return (v>=1 && v<=10) ? v : 2; }
+function _encarAfterOf(ec){ var v=ec && ec.after!=null ? parseInt(ec.after,10) : NaN; return (v>=0 && v<=60) ? v : 2; }
+function _encarSoonPaint(v){ v=parseInt(v,10); if(_ENCAR_SOON_STEPS.indexOf(v)<0) v=2; _encarSoonCur=v; var el=document.getElementById('encarSoonVal'); if(el) el.textContent=v+'분마다'; }
+function _encarAfterPaint(v){ v=parseInt(v,10); if(_ENCAR_AFTER_STEPS.indexOf(v)<0) v=2; _encarAfterCur=v; var el=document.getElementById('encarAfterVal'); if(el) el.textContent= v===0 ? '보내지 않음' : (v+'분마다'); }
+window._encarSoonStep=function(d){ var i=_ENCAR_SOON_STEPS.indexOf(_encarSoonCur); if(i<0) i=1; i=Math.max(0,Math.min(_ENCAR_SOON_STEPS.length-1,i+d)); _encarSoonPaint(_ENCAR_SOON_STEPS[i]); try{ localStorage.setItem(_KD_ENCAR_SOON, String(_encarSoonCur)); }catch(e){} };
+window._encarAfterStep=function(d){ var i=_ENCAR_AFTER_STEPS.indexOf(_encarAfterCur); if(i<0) i=2; i=Math.max(0,Math.min(_ENCAR_AFTER_STEPS.length-1,i+d)); _encarAfterPaint(_ENCAR_AFTER_STEPS[i]); try{ localStorage.setItem(_KD_ENCAR_AFTER, String(_encarAfterCur)); }catch(e){} };
 var _encarRepCur = 10;
 function _encarRepPaint(v){ v=parseInt(v,10); if(_ENCAR_REP_STEPS.indexOf(v)<0) v=10; _encarRepCur=v; var el=document.getElementById('encarRepVal'); if(el) el.textContent=v+'분마다'; }
 window._encarRepStep=function(d){ var i=_ENCAR_REP_STEPS.indexOf(_encarRepCur); if(i<0) i=4; i=Math.max(0,Math.min(_ENCAR_REP_STEPS.length-1,i+d)); _encarRepPaint(_ENCAR_REP_STEPS[i]); try{ localStorage.setItem(_KD_ENCAR_REP, String(_encarRepCur)); }catch(e){} };
@@ -11401,7 +11430,8 @@ function _encarApplyNtfy(){
     var diffMin = (resTs - now) / 60000;
     if(diffMin > _encarLeadOf(ec) || diffMin <= -60) continue;   /* ★(2026-11-13) 예약창에서 정한 「예약 N분 전」부터 (기본 60분) */ /* ★ 예약 1시간 전 ~ 예약시각 1시간 후까지만 */
     var last = _encarNtfyLastSent[i] || 0;
-    var intervalMs = (diffMin > 10) ? _encarRepOf(ec)*60*1000 : 2*60*1000;   /* ★(2026-11-13) 10분 전까지: 예약창 「반복 간격」(기본 10분) · 10분 전부터: 2분마다 */ /* ★ 1시간전~10분전: 10분 간격 / 10분전~1시간후: 2분 간격 */
+    if(diffMin <= 0 && _encarAfterOf(ec)===0) continue;   /* ★(2026-12-21) 엔카 임박·예약후 간격 설정: 예약 후 「보내지 않음」 */
+    var intervalMs = (diffMin > 10) ? _encarRepOf(ec)*60*1000 : (diffMin > 0 ? _encarSoonOf(ec)*60*1000 : _encarAfterOf(ec)*60*1000);   /* ★(2026-11-13) 10분 전까지: 예약창 「반복 간격」(기본 10분) · 10분 전부터: 2분마다 */ /* ★ 1시간전~10분전: 10분 간격 / 10분전~1시간후: 2분 간격 */
     if(now - last < intervalMs) continue;
     _encarNtfyLastSent[i] = now;
     var slotTopic = String((s[i]&&s[i].topic)||'').trim();
