@@ -337,7 +337,7 @@ window._PB_NS_OK = null;         /* 격리 성공 여부(진단용): true/false/
   <meta name="apple-mobile-web-app-title" content="주차현황판">
   <meta name="application-name" content="주차현황판">
   <meta name="theme-color" content="#FEE500">
-  <link rel="manifest" id="pwaManifest">
+  <link rel="manifest" id="pwaManifest" href="park.webmanifest" data-static="1">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>🚗 주차위치 현황판</title>
 <style>
@@ -3576,7 +3576,7 @@ html.pb-mon-early.pb-mon-wait::before{content:'';position:fixed;inset:0;z-index:
       <input type="file" id="docBundleInput" accept="application/pdf,image/*,.heic,.heif" multiple style="display:none" onchange="handleBundlePdf(this.files)">
       <div style="display:flex;gap:6px;margin-top:6px;">
       <button type="button" onclick="pickBundlePdf()"
-              style="flex:1;min-width:0;padding:9px;border:2px dashed #0D9488;border-radius:10px;background:#F0FDFA;color:#0F766E;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;">📚 묶음 자동분리 (PDF·사진 모두 가능, 1장 등록증·나머지 점검표)</button>
+              style="flex:1;min-width:0;padding:9px;border:2px dashed #0D9488;border-radius:10px;background:#F0FDFA;color:#0F766E;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;">📚 묶음 자동분리 (PDF·사진 모두 가능, 등록증·점검표·기타 자동구분)</button>
       <button type="button" onclick="pickDocCat('')" title="기타 서류 추가"
               style="flex-shrink:0;padding:9px 12px;border:2px dashed #94A3B8;border-radius:10px;background:#F8FAFC;color:#475569;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;">📎 기타 추가</button>
       </div>
@@ -18995,7 +18995,7 @@ document.getElementById('resetConfirmOv').addEventListener('click',function(e){i
   var manifest={name:"주차현황판",short_name:"주차현황판",start_url:_startUrl,display:"fullscreen",background_color:(document.documentElement.classList.contains("pb-premium")?"#FFFFFF":"#FEE500"),theme_color:(document.documentElement.classList.contains("pb-premium")?"#1E3A8A":"#FEE500"),orientation:"any",icons:[{src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='80' fill='%23FEE500'/%3E%3Ctext x='256' y='340' text-anchor='middle' font-size='300'%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E",sizes:"512x512",type:"image/svg+xml",purpose:"any maskable"}]};
   var blob=new Blob([JSON.stringify(manifest)],{type:"application/json"});
   var el=document.getElementById("pwaManifest");
-  if(el) el.href=URL.createObjectURL(blob);
+  if(el && !el.getAttribute('data-static')) el.href=URL.createObjectURL(blob); /* ★ 호스팅본: 실제 manifest 파일 사용 */
 })();
 
 /* ════════════════════════════════════════
@@ -29943,6 +29943,60 @@ html.pb-mon #pbMonExit{display:block;}
 })();
 </script>
 
+<!-- ★PWA-NAME(2026-11-14) 앱 이름(바탕화면 설치용) — 기기별 설정 -->
+<script>
+(function(){
+  var LS='kd_pwa_name';
+  function nm(){ try{ return (localStorage.getItem(LS)||'').trim(); }catch(e){ return ''; } }
+  function link(){ return document.querySelector('link[rel="manifest"]'); }
+  function apply(){
+    try{ if(new URLSearchParams(location.search).get('monitor')==='1') return; }catch(e){}   /* 약도 모니터 화면은 자기 앱 정보 사용 */
+    var el=link(); if(!el) return;
+    if(!el.getAttribute('data-static')){ if(typeof window._kdPwaApply==='function') window._kdPwaApply(); return; }
+    var base=el.getAttribute('data-src'); if(!base){ base=el.getAttribute('href'); el.setAttribute('data-src',base); }
+    var n=nm();
+    if(!n){ el.setAttribute('href',base); return; }
+    try{
+      fetch(base,{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(m){
+        var abs=function(u){ return new URL(u||'./', location.href).href; };
+        m.name=n; m.short_name=n;
+        m.start_url=abs(m.start_url); m.scope=abs(m.scope); m.id=abs(m.id);
+        (m.icons||[]).forEach(function(i){ i.src=abs(i.src); });
+        var b=new Blob([JSON.stringify(m)],{type:'application/manifest+json'});
+        el.setAttribute('href', URL.createObjectURL(b));
+      }).catch(function(){});
+    }catch(e){}
+  }
+  function defName(cb){ var el=link(); if(!el){ cb(''); return; } if(!el.getAttribute('data-static')){ cb(window._kdPwaDefName||''); return; } try{ fetch(el.getAttribute('data-src')||el.getAttribute('href')).then(function(r){return r.json();}).then(function(m){ cb(m.name||''); }).catch(function(){ cb(''); }); }catch(e){ cb(''); } }
+  window._kdPwaNameSave=function(){
+    var i=document.getElementById('kdPwaNameIn'), v=(i&&i.value||'').trim().slice(0,20);
+    try{ if(v) localStorage.setItem(LS,v); else localStorage.removeItem(LS); }catch(e){}
+    apply();
+    var m=document.getElementById('kdPwaNameMsg'); if(m){ m.textContent=v?('✅ 저장됨 — 이제 설치하면 「'+v+'」 이름으로 설치됩니다'):'✅ 기본 이름으로 되돌렸습니다'; }
+  };
+  function ui(){
+    if(!link() || document.getElementById('kdPwaNameBox')) return;
+    if(!link().getAttribute('data-static') && typeof window._kdPwaApply!=='function') return;   /* 이 기능이 없는 앱(주차현황판 단독본 등)은 표시 안 함 */
+    var box=document.createElement('div'); box.id='kdPwaNameBox';
+    box.innerHTML='<div style="font-size:13px;font-weight:900;color:#1E293B;margin-bottom:6px;">📲 앱 이름 (바탕화면 설치용 · 이 기기만)</div>'
+      +'<div style="display:flex;gap:6px;"><input id="kdPwaNameIn" type="text" maxlength="20" autocomplete="off" style="flex:1;min-width:0;padding:9px 10px;border:1.5px solid #CBD5E1;border-radius:9px;font-size:14px;font-family:inherit;">'
+      +'<button type="button" onclick="_kdPwaNameSave()" style="flex:none;padding:9px 14px;border:none;border-radius:9px;background:#1E293B;color:#fff;font-size:13px;font-weight:900;font-family:inherit;cursor:pointer;">💾 저장</button></div>'
+      +'<div id="kdPwaNameMsg" style="font-size:11px;font-weight:700;color:#15803D;margin-top:5px;min-height:14px;"></div>'
+      +'<div style="font-size:11px;color:#64748B;line-height:1.5;">이름을 저장한 뒤 설치(⬇)하면 그 이름으로 바탕화면에 생깁니다. 이미 설치된 앱은 지우고 다시 설치해야 바뀝니다. 비우고 저장하면 기본 이름.</div>';
+    box.style.cssText='background:#fff;border:1.5px solid #CBD5E1;border-radius:12px;padding:10px 12px;margin:0 0 12px;text-align:left;';
+    var sp=document.querySelector('#settingsPage .settings-wrap')||document.getElementById('settingsPage');
+    var vb=document.getElementById('viewBaseMsg'), row=vb&&vb.closest?vb.closest('.s-row'):null;
+    if(sp){ sp.insertBefore(box, sp.firstChild); }
+    else if(row&&row.parentNode){ box.style.margin='6px 0'; row.parentNode.insertBefore(box,row.nextSibling); }
+    else return;
+    var inp=document.getElementById('kdPwaNameIn'); inp.value=nm();
+    defName(function(d){ if(d) inp.placeholder='기본: '+d; });
+  }
+  apply();
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', ui); else ui();
+})();
+</script>
+<!-- /PWA-NAME -->
 <!-- ★(2026-11-16) PC 설정 한 줄 배치 -->
 <style>
 @media (min-width:1100px){
@@ -31356,7 +31410,7 @@ html .slot .slot-empty, html.pb-premium .slot .slot-empty{ opacity:.6 !important
     ['button[onclick^="pickDocCat(\'reg\')"]','📘 등록증 추가','자동차등록증 파일(PDF·사진)을 이 칸에 첨부합니다'],
     ['button[onclick^="pickDocCat(\'insp\')"]','📗 점검표 추가','성능점검표 파일(PDF·사진)을 이 칸에 첨부합니다'],
     ['button[onclick^="_pbAllDocsOpen"]','📂 모든서류보기','이 칸에 첨부된 서류 전부를 모아 공유·미리보기·다운로드·인쇄합니다'],
-    ['button[onclick^="pickBundlePdf"]','📚 묶음 자동분리','등록증+점검표가 한 파일로 묶인 PDF·사진을 넣으면\n· 1장은 등록증, 나머지는 점검표로 자동으로 나눠 첨부'],
+    ['button[onclick^="pickBundlePdf"]','📚 묶음 자동분리','등록증+점검표가 한 파일로 묶인 PDF·사진을 넣으면\n· 글자를 읽어 등록증·성능점검표(2장 세트)·기타 서류로 자동 구분해 첨부'],
     ['button[onclick^="pickDocCat(\'\')"]','📎 기타 추가','등록증·점검표 외의 기타 서류를 첨부합니다'],
     ['#ownerPanelBtn','👤 차주','차주(담당자) 목록을 열어 골라 넣습니다'],
     ['#ownerFoldBtn','👥 등록된 차주','자주 쓰는 차주 이름·전화번호 목록을 펼치거나 접습니다\n· 누르면 메모칸에 바로 입력'],
@@ -31698,6 +31752,616 @@ html .slot .slot-empty, html.pb-premium .slot .slot-empty{ opacity:.6 !important
   install(); window.addEventListener('load', install);
   var _mo=new MutationObserver(function(){ try{ if(_miniConfirmType!=='sale'){ var b=document.querySelector('#miniConfirmOv .mini-confirm-box'); if(b) b.classList.remove('pb-sale'); } }catch(e){} });
   try{ _mo.observe(document.getElementById('miniConfirmOv'), {attributes:true, attributeFilter:['class']}); }catch(e){}
+})();
+</script>
+<script>
+/* ★(2026-12-22) 묶음 자동분리 — 글자인식으로 등록증·성능점검표·기타 나누기 (주차현황판·출고서류앱 공통)
+   등록증: ① 큰 제목 「자동차등록증」(그 장 보통 글씨보다 1.5배 이상 큰 글씨)을 읽으면 우선 등록증
+           ② ①이 없으면, 윗부분에서 「소유자」를 읽은 장 (성능점검·양도·위임·계약서 등 다른 서류 글자가 있으면 제외)
+           ③ 둘 다 못 읽으면 등록증 칸엔 아무것도 넣지 않고 「등록증 서류가 인식이 안됩니다」 알림
+   성능점검표: 「성능·상태점검」「점검기록부」「점검장면」 등을 읽은 장 → 2장이 한 세트라서,
+           한 장만 읽히면 바로 옆(앞·뒤)의 글자 못 읽은 장(사진 위주 장)을 짝으로 같이 넣음
+   그 외: 기타 서류
+   · 장마다 윗부분만 읽고, 옆으로 누운 장은 90°/270° 돌려서 다시 읽음 (등록증·성능지가 섞여도, 순서가 바뀌어도 OK)
+   · 글자인식 도구를 못 받으면(인터넷 약함 등) 「그래도 저장(예전 방식: 첫 장=등록증, 나머지=점검표) / 개별첨부」 선택 */
+(function(){
+  if(window._dcxBundle) return;
+  var OCR_JS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  var OCR_LANG='https://cdn.jsdelivr.net/npm/@tesseract.js-data/kor@1.0.0/4.0.0_best_int';
+  var PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  var PDFJSW='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  var MAXP=12, Q_OK=18, PHOTO_Q=120;
+  var _wP=null, _idleT=null, _busy=false;
+
+  function worker(){
+    if(typeof window._ocrWorker==='function'){ try{ return window._ocrWorker(); }catch(e){} }   /* 출고서류앱: 원래 있던 인식 도구 같이 씀 */
+    if(_wP) return _wP;
+    _wP=new Promise(function(res, rej){
+      var to=setTimeout(function(){ _wP=null; rej(new Error('ocr-timeout')); }, 90000);
+      function fail(e){ clearTimeout(to); _wP=null; rej(e||new Error('ocr')); }
+      function mk(){
+        try{ window.Tesseract.createWorker('kor', 1, { langPath:OCR_LANG, gzip:true, logger:function(){} }).then(function(w){ clearTimeout(to); res(w); }, fail); }
+        catch(e){ fail(e); }
+      }
+      if(window.Tesseract){ mk(); return; }
+      var s=document.createElement('script'); s.src=OCR_JS;
+      s.onload=function(){ if(window.Tesseract) mk(); else fail(); };
+      s.onerror=function(){ fail(new Error('ocr-load')); };
+      document.head.appendChild(s);
+    });
+    return _wP;
+  }
+  function idle(){
+    if(typeof window._ocrIdle==='function' && typeof window._ocrWorker==='function'){ try{ window._ocrIdle(); }catch(e){} return; }
+    if(_idleT) clearTimeout(_idleT);
+    _idleT=setTimeout(function(){ var p=_wP; _wP=null; if(p) p.then(function(w){ try{ w.terminate(); }catch(e){} }, function(){}); }, 90000);
+  }
+  function pdfjs(){
+    try{ if(typeof window._pvLoadPdfJs==='function') return window._pvLoadPdfJs(); }catch(e){}
+    try{ if(typeof window._pbLoadPdfJs==='function') return window._pbLoadPdfJs(); }catch(e){}
+    return new Promise(function(res, rej){
+      if(window.pdfjsLib){ res(window.pdfjsLib); return; }
+      var s=document.createElement('script'); s.src=PDFJS;
+      s.onload=function(){ if(!window.pdfjsLib){ rej(new Error('pdfjs')); return; } try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJSW; }catch(e){} res(window.pdfjsLib); };
+      s.onerror=function(){ rej(new Error('pdfjs-load')); };
+      document.head.appendChild(s);
+    });
+  }
+  function pdfLib(){
+    return new Promise(function(res, rej){
+      if(window.PDFLib){ res(window.PDFLib); return; }
+      if(typeof window._ensurePdfLib==='function'){ window._ensurePdfLib(function(ok){ ok&&window.PDFLib ? res(window.PDFLib) : rej(new Error('pdflib')); }); return; }
+      var s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+      s.onload=function(){ window.PDFLib ? res(window.PDFLib) : rej(new Error('pdflib')); };
+      s.onerror=function(){ rej(new Error('pdflib')); };
+      document.head.appendChild(s);
+    });
+  }
+  function u8ToDataUrl(u8){
+    var bin='', ch=0x8000;
+    for(var i=0;i<u8.length;i+=ch){ bin+=String.fromCharCode.apply(null, u8.subarray(i, i+ch)); }
+    return 'data:application/pdf;base64,'+btoa(bin);
+  }
+  function loadImg(u){ return new Promise(function(res, rej){ var im=new Image(); im.onload=function(){ res(im); }; im.onerror=rej; im.src=u; }); }
+
+  /* 그림 → 인식용 캔버스 (돌리기 + 윗부분 frac만 + 폭 W + 흑백·명암 늘림) */
+  function prep(src, rot, frac, W){
+    var sw=src.naturalWidth||src.width, sh=src.naturalHeight||src.height;
+    var side=(Math.abs(rot)%180)===90, rad=rot*Math.PI/180;
+    var bw=side?sh:sw, bh=side?sw:sh;
+    var k=W/bw, cw=W, chh=Math.max(1, Math.round(bh*k*frac));
+    var c=document.createElement('canvas'); c.width=cw; c.height=chh;
+    var x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,cw,chh);
+    x.save(); x.scale(k,k); x.translate(bw/2, bh/2); x.rotate(rad); x.drawImage(src, -sw/2, -sh/2); x.restore();
+    try{
+      var im=x.getImageData(0,0,cw,chh), p=im.data, hist=new Array(256).fill(0), n=cw*chh, i, g;
+      for(i=0;i<p.length;i+=4){ g=Math.round(p[i]*0.299+p[i+1]*0.587+p[i+2]*0.114); p[i]=g; hist[g]++; }
+      var lo=0, hi=255, acc=0; for(lo=0;lo<255;lo++){ acc+=hist[lo]; if(acc>n*0.02) break; } acc=0; for(hi=255;hi>0;hi--){ acc+=hist[hi]; if(acc>n*0.02) break; }
+      var sc=hi>lo ? 255/(hi-lo) : 1;
+      for(i=0;i<p.length;i+=4){ g=Math.max(0, Math.min(255, Math.round((p[i]-lo)*sc))); p[i]=p[i+1]=p[i+2]=g; }
+      x.putImageData(im,0,0);
+    }catch(e){}
+    return c;
+  }
+  function lev(a,b){
+    var d=[], x, y; for(x=0;x<=a.length;x++){ d[x]=[x]; } for(y=1;y<=b.length;y++) d[0][y]=y;
+    for(x=1;x<=a.length;x++) for(y=1;y<=b.length;y++) d[x][y]=Math.min(d[x-1][y]+1, d[x][y-1]+1, d[x-1][y-1]+(a[x-1]===b[y-1]?0:1));
+    return d[a.length][b.length];
+  }
+  function symbols(data){
+    var out=[];
+    try{ (data.blocks||[]).forEach(function(b){ (b.paragraphs||[]).forEach(function(p){ (p.lines||[]).forEach(function(l){ (l.words||[]).forEach(function(w){ (w.symbols||[]).forEach(function(s){
+      if(/[가-힣]/.test(s.text||'')) out.push({ c:s.text, h:(s.bbox.y1-s.bbox.y0), cf:(s.confidence||0) });
+    }); }); }); }); }); }catch(e){}
+    return out;
+  }
+  /* 큰 제목 「자동차등록증」: {d: 다른 글자 수, r: 그 글자 크기 ÷ 보통 글자 크기} */
+  function titleScore(syms){
+    if(!syms.length) return { d:9, r:0 };
+    var hs=syms.map(function(s){ return s.h; }).sort(function(a,b){ return a-b; }), med=hs[Math.floor(hs.length/2)]||1;
+    var best={ d:9, r:0 };
+    for(var i=0;i<syms.length;i++){
+      for(var L=5;L<=7;L++){
+        var seg=syms.slice(i, i+L); if(seg.length<5) continue;
+        var s=seg.map(function(x){ return x.c; }).join(''); if(/[번호규칙양원]/.test(s) || !/[증층중쯩]$/.test(s)) continue;   /* 「자동차등록규칙」「자동차등록번호」 같은 작은 항목은 제외 — 끝 글자가 「증」이어야 */
+        var d=lev('자동차등록증', s); if(d>2) continue;
+        var sh=seg.map(function(x){ return x.h; }).sort(function(a,b){ return a-b; }), r=sh[Math.floor(sh.length/2)]/med;
+        if(d<best.d || (d===best.d && r>best.r)) best={ d:d, r:r, s:s };
+      }
+    }
+    return best;
+  }
+  var RE_INSP=/성능.{0,2}상태|상태.{0,1}점검|점검.{0,1}기록부|성능.{0,1}점검|점검.{0,1}장면|성능.{0,1}기록|상태점검/;
+  var RE_REG2=[/[제저][원열]관리번호/, /형식승인번호/, /승차정원/, /최대적재량/, /총중량/, /배기량/, /검사.{0,1}유효기간/, /등록번호판/, /저당권/, /구동축전지/, /신규등록일/, /출고.{0,3}가격/];
+  var RE_INSP_NO=/기록부|제\d{6,}호/;
+  var RE_OTHER=/양도증명|양도인|양수인|위임장|위임인|계약서|영수증|확인서|신청서|견적서|계산서|명세서|증명서/;   /* 다른 서류 제목·항목 (등록증 안내문의 「매매」「증명합니다」는 해당 없음) */
+  function analyze(data){
+    var syms=symbols(data);
+    var q=0; syms.forEach(function(s){ if(s.cf>=75) q++; });
+    var t=String((data&&data.text)||'').replace(/[\s·・ㆍ‧∙•.,:;|_\-—~"'`()\[\]{}<>«»「」『』]+/g,'');
+    var insp=RE_INSP.test(t);
+    var ts=titleScore(syms);
+    if(ts.d<=2 && ts.r>=1.5 && !insp && !RE_OTHER.test(t)) return { kind:'regA', r:ts.r, q:q, seg:ts.s };
+    if(insp) return { kind:'insp', no:RE_INSP_NO.test(t)?1:0, ph:/점검.{0,1}장면|촬영.{0,1}사진/.test(t)?1:0, q:q };
+    if(!RE_OTHER.test(t) && (/소유자/.test(t) || /자동차등록증/.test(t))) return { kind:'regB', q:q };
+    /* 등록증 뒷면(제원·검사 유효기간·번호판 교부·저당권) — 앞면(등록증)을 찾았을 때만 등록증에 같이 넣음 */
+    var n2=0; RE_REG2.forEach(function(r){ if(r.test(t)) n2++; });
+    if(n2>=2 && !RE_OTHER.test(t) && !/성능|점검기록|상태점검/.test(t)) return { kind:'reg2', q:q };
+    return { kind:(q>=Q_OK?'etc':'unk'), q:q, oth:RE_OTHER.test(t)?1:0 };
+  }
+  function recog(w, cv){
+    return w.recognize(cv, {}, { blocks:true, text:true }).then(function(o){ return (o&&o.data)||{}; });
+  }
+  /* 글줄 방향 어림 (글자인식 없이 그림만으로): 가로 글줄이면 true — 어느 방향부터 읽을지 순서만 정함 */
+  function horizLines(src){
+    try{
+      var sw=src.naturalWidth||src.width, sh=src.naturalHeight||src.height, k=Math.min(1, 500/Math.max(sw,sh));
+      var w=Math.max(1,Math.round(sw*k)), h=Math.max(1,Math.round(sh*k));
+      var c=document.createElement('canvas'); c.width=w; c.height=h; var x=c.getContext('2d'); x.drawImage(src,0,0,w,h);
+      var p=x.getImageData(0,0,w,h).data, g=new Float32Array(w*h), sum=0, i;
+      for(i=0;i<w*h;i++){ g[i]=p[i*4]*0.299+p[i*4+1]*0.587+p[i*4+2]*0.114; sum+=g[i]; }
+      var th=sum/(w*h)-35, row=new Float32Array(h), col=new Float32Array(w);
+      for(var yy=0;yy<h;yy++) for(var xx=0;xx<w;xx++) if(g[yy*w+xx]<th){ row[yy]++; col[xx]++; }
+      function rough(a){ var s=0, m=0, j; for(j=0;j<a.length;j++) m+=a[j]; m/=a.length||1; if(!m) return 0; for(j=1;j<a.length;j++) s+=Math.abs(a[j]-a[j-1]); return s/(a.length*m); }
+      var a=rough(row), b=rough(col); return { h:a>=b, strong:(a>=b ? a>=b*1.5 : b>=a*1.5) };
+    }catch(e){ return { h:true, strong:false }; }
+  }
+  /* 한 장 읽기 (빠르게): 글줄 방향에 맞는 쪽부터 돌려 가며 「맨 윗부분(약 1/3)」만 먼저 읽음 — 제목이 나오면 바로 결정
+     또렷하게 읽히는 방향인데 제목이 없으면 → 그 방향으로 한 장 전체를 한 번만 더 읽음 (「소유자」·점검장면 등) */
+  function classifyOne(w, src){
+    if(!src) return Promise.resolve({ kind:'unk', q:0 });
+    var hz=horizLines(src), rots=hz.h ? [0,90,270] : [90,270,0];
+    var best=null, i=0;
+    function hit(a){ return a.kind==='regA' || a.kind==='insp' || a.kind==='regB' || a.kind==='reg2'; }
+    var tried=[];
+    function full(){
+      if(!best) return Promise.resolve({ kind:'unk', q:0 });
+      /* 윗부분이 사진 위주라 방향이 애매하면(또렷한 방향 없음) 또렷한 순으로 두 방향까지 한 장 전체를 읽음 */
+      var order=tried.slice().sort(function(x,y){ return y.cf-x.cf; }).map(function(x){ return x.rot; });
+      if(best.cf>=45) order=[best.rot]; else order=order.slice(0,2);
+      var j=0, top=null;
+      function nx(){
+        if(j>=order.length){
+          var cf=Math.max(top?top.cf:0, best.cf), q=Math.max(top?top.q:0, best.q);
+          return Promise.resolve({ kind:(cf>=45 ? 'etc' : 'unk'), q:q, rot:(top?top.rot:best.rot), cf:cf, oth:(top&&top.oth)||best.oth });
+        }
+        var rot=order[j++];
+        return recog(w, prep(src, rot, 1, 1600)).then(function(d){
+          var a=analyze(d); a.rot=rot; a.cf=d.confidence||0;
+          if(hit(a)) return a;
+          if(!top || a.cf>top.cf) top=a;
+          return nx();
+        }, function(){ return nx(); });
+      }
+      return nx();
+    }
+    function step(){
+      if(i>=rots.length) return full();
+      var rot=rots[i++];
+      return recog(w, prep(src, rot, 0.3, 1600)).then(function(d){
+        var a=analyze(d); a.rot=rot; a.cf=d.confidence||0;
+        if(hit(a)) return a;
+        tried.push(a);
+        if(!best || a.cf>best.cf) best=a;
+        if(a.cf>=58 || (i===1 && hz.strong && a.cf>=45)) i=rots.length;   /* 또렷하게 읽히는 방향(또는 글줄 방향이 분명한 첫 방향) = 맞는 방향 */
+        return step();
+      }, function(){ return step(); });
+    }
+    return step();
+  }
+  /* 장마다 결과 → 최종 분류 ['reg'|'insp'|'etc'] */
+  function decide(res){
+    var n=res.length, cls=new Array(n), regIdx=-1, rule='', bestR=0, i;
+    for(i=0;i<n;i++){ var a=res[i]||{kind:'unk'}; if(a.kind==='regA' && a.r>bestR){ bestR=a.r; regIdx=i; rule='title'; } }
+    if(regIdx<0){ for(i=0;i<n;i++){ if(res[i] && res[i].kind==='regB'){ regIdx=i; rule='owner'; break; } } }
+    for(i=0;i<n;i++){
+      var k=(res[i]||{}).kind||'unk';
+      cls[i]= (i===regIdx) ? 'reg' : (k==='insp' ? 'insp' : (k==='unk' ? 'unk' : 'etc'));   /* 등록증은 앞면 1장만 (뒷면 등은 기타) */
+    }
+    var insp=[]; for(i=0;i<n;i++) if(cls[i]==='insp') insp.push(i);
+    var paired=-1;
+    if(insp.length%2===1){
+      var cands=[];
+      insp.forEach(function(j){ var no=(res[j]&&res[j].no); (no ? [j+1,j-1] : [j-1,j+1]).forEach(function(c){ if(c>=0 && c<n) cands.push(c); }); });
+      /* 짝은 글자를 거의 못 읽은 장(사진 위주)만 — 글자가 또렷한 다른 서류(양도증명서 등)는 절대 성능지로 넣지 않음 */
+      for(i=0;i<cands.length && paired<0;i++) if(cls[cands[i]]==='unk') paired=cands[i];
+      for(i=0;i<cands.length && paired<0;i++){ var rc=res[cands[i]]||{}; if(cls[cands[i]]==='etc' && rc.kind==='etc' && !rc.oth && (rc.q||0)<PHOTO_Q) paired=cands[i]; }   /* 글자 적은 사진 위주 장 */
+      if(paired<0){ var u=[]; for(i=0;i<n;i++) if(cls[i]==='unk') u.push(i); if(u.length===1) paired=u[0]; }
+      if(paired>=0) cls[paired]='insp';
+    }
+    for(i=0;i<n;i++) if(cls[i]==='unk') cls[i]='etc';
+    /* 성능지 순서: 성능번호(기록부) 장이 먼저 */
+    var inspOrder=[]; for(i=0;i<n;i++) if(cls[i]==='insp') inspOrder.push(i);
+    function rk(j){ var r=res[j]||{}; return (r.ph && !r.no) ? 2 : (r.no ? 0 : (r.kind==='insp' ? 1 : 2)); }   /* 성능번호 장 → 그 밖 → 사진 장(짝으로 넣은 장 포함) */
+    inspOrder.sort(function(a,b){ return rk(a)-rk(b) || a-b; });
+    /* 성능점검표는 2장(한 세트)까지만 — 성능번호 장과 그 바로 옆 성능지 장을 한 세트로, 나머지는 기타 */
+    if(inspOrder.length>2){
+      var a0=inspOrder[0], b0=-1;
+      [a0+1, a0-1].forEach(function(c){ if(b0<0 && inspOrder.indexOf(c)>=0) b0=c; });
+      if(b0<0) b0=inspOrder[1];
+      inspOrder.forEach(function(x){ if(x!==a0 && x!==b0) cls[x]='etc'; });
+      inspOrder=inspOrder.filter(function(x){ return x===a0 || x===b0; });
+    }
+    return { cls:cls, regIdx:regIdx, rule:rule, paired:paired, inspOrder:inspOrder };
+  }
+  function classifySources(sources, onProg){
+    return worker().then(function(w){
+      var res=[], i=0;
+      function nx(){
+        if(i>=sources.length) return Promise.resolve();
+        /* 다 찾으면 바로 멈춤: 큰 제목 등록증 1장 + 성능지 2장(짝수)을 찾았으면 남은 장은 읽지 않고 기타 */
+        var nA=0, nI=0, lastA=-1; res.forEach(function(r, j){ if(r){ if(r.kind==='regA'){ nA++; lastA=j; } if(r.kind==='insp') nI++; } });
+        if(nA>=1 && nI>=2 && nI%2===0 && i>lastA+1){   /* 등록증 바로 다음 장(뒷면일 수 있음)은 읽은 뒤에만 */ for(var s=i;s<sources.length;s++) res[s]={ kind:'skip', q:0 }; i=sources.length; return Promise.resolve(); }
+        var k=i++; if(onProg) try{ onProg(k+1, sources.length); }catch(e){}
+        return classifyOne(w, sources[k]).then(function(a){ res[k]=a; }, function(){ res[k]={kind:'unk',q:0}; }).then(nx);
+      }
+      return nx().then(function(){ idle(); var d=decide(res); d.raw=res; try{ window._dcxLast=d; }catch(e){} return d; });
+    });
+  }
+  window._dcxClassifySources=classifySources;
+  /* PDF 장수 (등록증 추가·점검표 추가에 여러 장 PDF가 오면 자동분리로 보냄) */
+  window._dcxPdfPages=function(file){
+    return new Promise(function(res, rej){
+      var rd=new FileReader(); rd.onerror=rej;
+      rd.onload=function(){ pdfLib().then(function(L){ return L.PDFDocument.load(new Uint8Array(rd.result), { ignoreEncryption:true }); }).then(function(d){ res(d.getPageCount()); }, rej); };
+      rd.readAsArrayBuffer(file);
+    });
+  };
+  window._dcxDecide=decide;
+
+  function pdfCanvases(u8, max){
+    return pdfjs().then(function(lib){ return lib.getDocument({data:u8}).promise; }).then(function(pdf){
+      var n=Math.min(pdf.numPages||1, max), out=[], chain=Promise.resolve();
+      for(var p=1;p<=n;p++){ (function(p){ chain=chain.then(function(){ return pdf.getPage(p); }).then(function(pg){
+        var v0=pg.getViewport({scale:1}), vp=pg.getViewport({scale:Math.min(3, 2200/Math.max(v0.width, v0.height))});
+        var cv=document.createElement('canvas'); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height);
+        var cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height);
+        return pg.render({canvasContext:cx, viewport:vp}).promise.then(function(){ out.push(cv); });
+      }, function(){ out.push(null); }); })(p); }
+      return chain.then(function(){ return out; });
+    });
+  }
+
+  /* ── 안내창 ── */
+  function modal(html, btns){
+    var ov=document.createElement('div');
+    ov.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px;';
+    var box=document.createElement('div');
+    box.style.cssText='background:#fff;border-radius:16px;max-width:380px;width:100%;padding:20px 18px 16px;box-shadow:0 20px 50px rgba(0,0,0,.35);font-family:inherit;text-align:center;';
+    box.innerHTML=html;
+    var row=document.createElement('div'); row.style.cssText='display:flex;gap:8px;margin-top:16px;';
+    btns.forEach(function(b){
+      var e=document.createElement('button'); e.type='button'; e.textContent=b.t;
+      e.style.cssText='flex:1;padding:13px 8px;border:none;border-radius:11px;font-size:15px;font-weight:900;cursor:pointer;font-family:inherit;'+(b.main?'background:#2563EB;color:#fff;':'background:#E2E8F0;color:#1E293B;');
+      e.onclick=function(){ try{ ov.remove(); }catch(_){} if(b.fn) b.fn(); };
+      row.appendChild(e);
+    });
+    box.appendChild(row); ov.appendChild(box); document.body.appendChild(ov);
+    return ov;
+  }
+  window._dcxModal=modal;
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(m){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]; }); }
+
+  function askLegacy(A, files){
+    _busy=false;
+    A.status('');
+    modal('<div style="font-size:40px;">⚠️</div><div style="font-size:17px;font-weight:900;color:#B91C1C;margin:6px 0 10px;">글자인식을 못 해 자동분리를 할 수 없습니다</div>'
+      +'<div style="font-size:13px;font-weight:700;color:#475569;line-height:1.6;">인터넷이 약하거나 끊겨서 글자인식 도구를 받지 못했습니다.<br>'
+      +esc(A.legacyText||'「그래도 저장」 = 예전 방식 (첫 장 등록증 · 나머지 점검표)')+'<br>「개별첨부」 = 취소하고 등록증 추가·점검표 추가로 직접 첨부</div>',
+      [ { t:'그래도 저장', main:true, fn:function(){ try{ A.legacy(files); }catch(e){} } },
+        { t:'개별첨부', fn:function(){ try{ A.msg('📎 등록증 추가 · 점검표 추가 · 기타 추가 버튼으로 첨부해 주세요'); }catch(e){} } } ]);
+  }
+  function finish(A, d, counts, skip){
+    _busy=false;
+    var line='등록증 '+counts.reg+'장 · 점검표 '+counts.insp+'장 · 기타 '+counts.etc+'장';
+    var how = d.regIdx<0 ? '' : (d.rule==='title' ? ' (「자동차등록증」 '+(d.regIdx+1)+'번째 장)' : ' (「소유자」 '+(d.regIdx+1)+'번째 장)');
+    var sk = skip.length ? ' · ⚠️ '+skip.join('·')+' 4MB 초과 제외' : '';
+    try{ A.done(); }catch(e){}
+    if(d.regIdx<0){
+      A.status('');
+      modal('<div style="font-size:40px;">📄❓</div><div style="font-size:18px;font-weight:900;color:#B91C1C;margin:6px 0 10px;">등록증 서류가 인식이 안됩니다</div>'
+        +'<div style="font-size:13px;font-weight:700;color:#475569;line-height:1.6;">「자동차등록증」 제목이나 「소유자」 글자를 찾지 못해<br>등록증 칸에는 넣지 않았습니다.<br>'
+        +'<b style="color:#1E293B;">저장: '+esc(line)+'</b>'+esc(sk)+'<br>등록증은 「등록증 추가」로 따로 첨부해 주세요.</div>',
+        [ { t:'확인', main:true } ]);
+      return;
+    }
+    A.status('✅ 자동분리 완료 — '+line+how+sk, 7000);
+  }
+
+  /* files: PDF 1개 또는 사진 여러 장 · A: 앱별 연결(저장·안내 등) */
+  window._dcxBundle=function(files, A){
+    var arr=Array.prototype.slice.call(files||[]);
+    if(!arr.length) return;
+    if(_busy){ A.msg('⏳ 이전 묶음을 분리하는 중입니다. 잠시 후 다시 해 주세요'); return; }
+    var f0=arr[0], isPdf=/pdf$/i.test(f0.type||'')||/\.pdf$/i.test(f0.name||'');
+    var isImg=function(f){ return /^image\//.test(f.type||'') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name||''); };
+    if(isPdf && arr.length>1){ A.msg('⚠️ PDF는 한 개만 선택해 주세요'); return; }
+    if(!isPdf && !arr.every(isImg)){ A.msg('⚠️ 묶음 분리는 PDF 1개 또는 사진 여러 장만 가능합니다'); return; }
+    _busy=true;
+    var base=(f0.name||'서류').replace(/\.[^.]+$/,'');
+    var prog=function(a,b){ A.status('🔎 서류 인식 중... ('+a+'/'+b+'장) — 처음 한 번은 글자인식 도구를 받느라 조금 걸립니다', 120000); };
+    A.status('🔎 서류 인식 준비 중...', 120000);
+    var guard=setTimeout(function(){ if(_busy){ _busy=false; A.status(''); A.msg('⚠️ 서류 인식이 너무 오래 걸려 중단했습니다 — 다시 시도하거나 개별 첨부를 이용하세요'); } }, 300000);
+    var gen={ v:0 };
+    function ocrFail(){ clearTimeout(guard); askLegacy(A, arr); }
+
+    if(isPdf){
+      var rd=new FileReader();
+      rd.onerror=function(){ clearTimeout(guard); _busy=false; A.status(''); A.msg('⚠️ PDF를 읽지 못했습니다'); };
+      rd.onload=function(){
+        var buf=rd.result, u8a=new Uint8Array(buf.slice(0)), u8b=new Uint8Array(buf.slice(0));
+        pdfLib().then(function(L){
+          return L.PDFDocument.load(u8a, { ignoreEncryption:true }).then(function(src){
+            var n=src.getPageCount();
+            if(!n) throw new Error('empty');
+            return worker().then(function(){ return pdfCanvases(u8b, MAXP); }, function(){ throw { __ocr:1, message:'ocr' }; }).then(function(cvs){
+              return classifySources(cvs, prog).then(function(d){
+                for(var i=cvs.length;i<n;i++) d.cls[i]='etc';   /* 12장 넘는 장은 기타 */
+                var groups={ reg:[], insp:d.inspOrder.slice(), etc:[] };
+                for(i=0;i<n;i++){ if(d.cls[i]==='reg') groups.reg.push(i); else if(d.cls[i]==='etc') groups.etc.push(i); }
+                var jobs=[], skip=[];
+                function build(cat, idxs, label){
+                  if(!idxs.length) return Promise.resolve();
+                  return L.PDFDocument.create().then(function(doc){
+                    return doc.copyPages(src, idxs).then(function(pgs){
+                      pgs.forEach(function(p){
+                        if(cat==='insp'){ try{ var ra=((p.getRotation().angle%360)+360)%360, sz=p.getSize(); if((ra===90||ra===270) && sz.width>sz.height) p.setRotation(L.degrees(0)); }catch(e){} }
+                        doc.addPage(p);
+                      });
+                      return doc.save();
+                    }).then(function(bytes){
+                      if(bytes.length>4*1024*1024){ skip.push(label); return; }
+                      jobs.push({ cat:cat, name:base+'_'+label+'.pdf', data:u8ToDataUrl(bytes), size:bytes.length });
+                    });
+                  });
+                }
+                return build('reg', groups.reg, '등록증').then(function(){ return build('insp', groups.insp, '성능점검표'); }).then(function(){ return build('', groups.etc, '기타'); }).then(function(){
+                  var k=0;
+                  function nx(){
+                    if(k>=jobs.length){ clearTimeout(guard); finish(A, d, { reg:groups.reg.length, insp:groups.insp.length, etc:groups.etc.length }, skip); return; }
+                    var j=jobs[k++]; A.status('⏳ 저장 중... ('+k+'/'+jobs.length+')', 60000);
+                    A.save(j.cat, j.name, 'pdf', j.data, j.size, nx);
+                  }
+                  nx();
+                });
+              });
+            });
+          });
+        }).catch(function(e){
+          if(e && (e.__ocr || /ocr/.test(String(e.message||'')))){ ocrFail(); return; }
+          clearTimeout(guard); _busy=false; A.status('');
+          A.msg((e && /pdflib/.test(String(e.message||''))) ? '⚠️ 분리 도구 로드 실패 (인터넷 확인)' : '⚠️ PDF 분리 실패 — 개별 첨부를 이용하세요');
+        });
+      };
+      rd.readAsArrayBuffer(f0);
+      return;
+    }
+
+    /* 사진 여러 장 */
+    A.status('⏳ 사진 '+arr.length+'장 준비 중...', 60000);
+    var urls=[], i=0;
+    (function cnx(){
+      if(i<arr.length){ var f=arr[i++]; try{ A.compress(f, function(u){ urls.push(u||null); cnx(); }); }catch(e){ urls.push(null); cnx(); } return; }
+      worker().then(function(){
+        return Promise.all(urls.map(function(u){ return u ? loadImg(u).catch(function(){ return null; }) : Promise.resolve(null); })).then(function(imgs){
+          return classifySources(imgs, prog).then(function(d){
+            var reg=[], insp=d.inspOrder.map(function(k){ return urls[k]; }).filter(Boolean), etc=[];
+            for(var k=0;k<urls.length;k++){ if(!urls[k]) continue; if(d.cls[k]==='reg') reg.push(urls[k]); else if(d.cls[k]==='etc') etc.push(urls[k]); }
+            var steps=[];
+            if(reg.length) steps.push(function(cb){ A.status('⏳ 등록증 저장 중...', 60000); if(reg.length>1){ A.saveImgs('reg', reg, base+'_등록증', cb); return; } A.save('reg', base+'_등록증.jpg', 'image', reg[0], Math.round(reg[0].length*0.75), cb); });
+            if(insp.length) steps.push(function(cb){ A.status('⏳ 성능점검표 저장 중...', 60000); A.saveImgs('insp', insp, base+'_성능점검표', cb); });
+            if(etc.length) steps.push(function(cb){ A.status('⏳ 기타 서류 저장 중...', 60000); A.saveImgs('', etc, base+'_기타', cb); });
+            var s=0;
+            (function snx(){ if(s<steps.length){ steps[s++](snx); return; } clearTimeout(guard); finish(A, d, { reg:reg.length, insp:insp.length, etc:etc.length }, []); })();
+          });
+        });
+      }, function(){ ocrFail(); }).catch(function(){ clearTimeout(guard); _busy=false; A.status(''); A.msg('⚠️ 사진 묶음 분리 실패 — 개별 첨부를 이용하세요'); });
+    })();
+  };
+})();
+
+/* ★(2026-12-22) 주차현황판 연결 — 「📚 묶음 자동분리」를 글자인식 분리로 (예전 함수는 「그래도 저장」 때만 사용) */
+(function(){
+  var _orig=window.handleBundlePdf;
+  if(typeof _orig!=='function' || !window._dcxBundle) return;
+  window.handleBundlePdf=function(files, legacyFn){
+    if(!files||!files.length) return;
+    var arr=Array.prototype.slice.call(files);
+    var fi=document.getElementById('docBundleInput'); if(fi) fi.value='';
+    function msg(m){ try{ showAlert(m); setTimeout(function(){ if(typeof hideAlert==='function') hideAlert(); },3200); }catch(e){} }
+    var carEl=document.getElementById('mCarInput');
+    var car=carEl ? carEl.value.trim() : '';
+    var key=_docKeyFromCar(car);
+    if(!key){ msg('⚠️ 차량번호를 먼저 입력해 주세요.'); return; }
+    if((typeof _isOffline!=='undefined' && _isOffline) || (typeof navigator!=='undefined' && navigator.onLine===false)){ msg('📴 오프라인 상태입니다 — 서류는 인터넷 연결 후 첨부해 주세요'); return; }
+    var stT=null;
+    window._dcxBundle(arr, {
+      status:function(t, ms){ var el=document.getElementById('docUploadStatus'); if(!el) return; el.textContent=t||''; clearTimeout(stT); if(t && ms && ms<=10000) stT=setTimeout(function(){ if(el.textContent===t) el.textContent=''; }, ms); },
+      msg:msg,
+      save:function(cat, name, type, data, size, cb){ _saveDoc(key, name, type, data, size, cat, cb); },
+      saveImgs:function(cat, urls, base, cb){ var k=0; (function nx(){ if(k>=urls.length){ cb(); return; } var j=k++; _saveDoc(key, base+(urls.length>1?'_'+(j+1):'')+'.jpg', 'image', urls[j], Math.round(urls[j].length*0.75), cat, nx); })(); },
+      compress:function(f, cb){ _compressDocImageMin(f, function(u){ cb(u); }); },
+      legacy:function(fs){ if(typeof legacyFn==='function'){ legacyFn(fs); return; } _orig(fs); },
+      legacyText:(typeof legacyFn==='function') ? '「그래도 저장」 = 고른 칸에 파일 그대로 저장' : '',
+      done:function(){}
+    });
+  };
+})();
+</script>
+<script>
+
+/* ★(2026-12-22) 서류 중복 방지 — 등록증·점검표는 차량당 한 벌만: 새로 올려 저장에 성공하면 그 칸의 예전 서류를 자동 삭제
+   · 기타 서류는 파일 이름이 같은 것만 교체 (다른 기타 서류는 그대로)
+   · 저장이 실패하면 예전 서류는 지우지 않음 (새 서류가 서버에 있는 것을 확인한 뒤에만 삭제)
+   · 대상: 파일을 골라 올린 경우(등록증 추가·점검표 추가·기타 추가·묶음 자동분리)만 — 파일 고른 뒤 10분 안의 저장
+   · 이번에 함께 올린 서류(예: 점검표 사진 2장)는 서로 지우지 않음 */
+(function(){
+  if(window._docReplAfterSave) return;
+  var B=0;
+  document.addEventListener('change', function(e){ var t=e.target; if(t && t.tagName==='INPUT' && t.type==='file' && t.files && t.files.length) B=Date.now()-1000; }, true);
+  window._docReplOff=function(){ B=0; };
+  window._docReplAfterSave=function(o){
+    var bt=B; if(!bt || Date.now()-bt>600000) return;
+    var c=(o.cat==='reg'||o.cat==='insp') ? o.cat : '';
+    o.db.ref(o.base+'/kd_docs/'+o.key).once('value').then(function(sn){
+      var all=sn.val()||{};
+      var ok=Object.keys(all).some(function(id){ var m=all[id]||{}; return m.name===o.name && (m.at||0)>=bt && (m.cat||'')===c; });
+      if(!ok) return;
+      var del=Object.keys(all).filter(function(id){ var m=all[id]||{}; if((m.at||0)>=bt) return false; if((m.cat||'')!==c) return false; return c ? true : (m.name===o.name); });
+      if(!del.length) return;
+      var up={}; del.forEach(function(id){ up['kd_docs/'+o.key+'/'+id]=null; up['kd_docs_data/'+o.key+'/'+id]=null; });
+      return o.db.ref(o.base).update(up).then(function(){ try{ o.onDel(del); }catch(e){} });
+    }).catch(function(){});
+  };
+})();
+
+(function(){
+  var _o=window._saveDoc; if(typeof _o!=='function' || _o.__repl) return;
+  var w=function(key, name, type, data, size, cat, cb){
+    if(typeof cat==='function' && cb===undefined){ cb=cat; cat=''; }
+    _o(key, name, type, data, size, cat, function(){
+      try{
+        var code=_pbCode();
+        if(code && typeof fbDb!=='undefined' && fbDb) window._docReplAfterSave({ db:fbDb, base:'kd_rooms/'+code, key:key, name:name, cat:cat, onDel:function(ids){
+          try{ var ce=document.getElementById('mCarInput'); if(_docKeyFromCar(ce?ce.value.trim():'')===key){ ids.forEach(function(id){ delete _curDocs[id]; }); _renderDocList(); } }catch(e){}
+          try{ _pbSyncDocCounts(key); }catch(e){}
+        } });
+      }catch(e){}
+      if(cb) cb();
+    });
+  };
+  w.__repl=1; window._saveDoc=w;
+})();
+</script>
+<script>
+/* ★(2026-12-22) 등록증 추가·점검표 추가에 여러 장 PDF(2장 이상)를 올리면 → 묶음 자동분리처럼 글자를 읽어 나눔
+   · 등록증(앞·뒷면)·성능점검표·기타가 한 파일에 섞여 있어도 각 칸으로 · 사진과 1장 PDF는 지금처럼 바로 저장(인식 없음)
+   · 기타 추가는 지금처럼 그대로 저장 · 글자인식을 못 하면 「그래도 저장」 = 고른 칸에 파일 그대로 */
+(function(){
+  var _h=window.handleDocFiles; if(typeof _h!=='function' || _h.__ind) return;
+  var w=function(files){
+    var arr=files ? Array.prototype.slice.call(files) : [];
+    var cat=(typeof _pendingDocCat!=='undefined') ? _pendingDocCat : '';
+    /* ★ 등록증은 1장, 점검표는 2장(한 세트)까지만 — 더 고른 파일은 기타 서류로 */
+    var lim=(cat==='reg') ? 1 : (cat==='insp' ? 2 : 0);
+    if(lim && arr.length>lim){
+      var keep=arr.slice(0, lim), extra=arr.slice(lim);
+      try{ showAlert('ℹ️ '+(cat==='reg'?'등록증은 1장':'점검표는 2장')+'만 저장 — 나머지 '+extra.length+'개는 기타 서류로 저장합니다'); setTimeout(function(){ if(typeof hideAlert==='function') hideAlert(); }, 3500); }catch(e){}
+      _pendingDocCat=''; _h(extra);
+      _pendingDocCat=cat; w(keep);
+      return;
+    }
+    var f=arr[0];
+    if(arr.length!==1 || !(cat==='reg'||cat==='insp') || !f || !(/pdf$/i.test(f.type||'')||/\.pdf$/i.test(f.name||'')) || typeof window._dcxPdfPages!=='function' || typeof handleBundlePdf!=='function') return _h(files);
+    window._dcxPdfPages(f).then(function(n){
+      if(n>=2){ var fi=document.getElementById('docFileInput'); if(fi) fi.value=''; handleBundlePdf(arr, function(fs){ _pendingDocCat=cat; _h(fs); }); }
+      else _h(arr);
+    }, function(){ _h(arr); });
+  };
+  w.__ind=1; window.handleDocFiles=w;
+})();
+</script>
+<script>
+/* ★(2026-12-22) 모든서류보기 목록에 판매확인서(공통서류)도 함께 — 차량 서류 다음 줄에 🧾 로 표시
+   · 공유·미리보기·다운로드·인쇄를 차량 서류와 한 번에 · 목록(이름)만 먼저 받고, 파일은 누를 때만 받음
+   · 판매확인서가 없거나 서버 응답이 늦으면(4초) 지금처럼 차량 서류만 */
+(function(){
+  var _o=window._pbAllDocItems, _g=window._pbGetFullDoc, _open=window._pbAllDocsOpen;
+  if(typeof _o!=='function' || typeof _g!=='function' || typeof _open!=='function' || _open.__sale) return;
+  var _common=[];
+  window._pbGetFullDoc=function(doc, id, cb){
+    if(doc && doc._common && !doc.data){
+      var room=(typeof _commonRoomRef==='function') ? _commonRoomRef() : null;
+      if(!room){ cb(null); return; }
+      room.child('kd_common_data/'+doc._common).once('value').then(function(s){ var v=s.val(); if(!v){ cb(null); return; } doc.data=String(v); cb(doc); }, function(){ cb(null); });
+      return;
+    }
+    return _g(doc, id, cb);
+  };
+  window._pbAllDocItems=function(){ return _o().concat(_common); };
+  var w=function(){
+    var room=(typeof _commonRoomRef==='function') ? _commonRoomRef() : null;
+    if(!room || !_o().length){ _common=[]; return _open(); }
+    var done=false;
+    function fin(list){
+      if(done) return; done=true;
+      _common=list||[];
+      try{ _open(); }finally{
+        var n=_common.length; _common=[];
+        if(n){ try{ var sh=document.getElementById('_pbDocSheet'); var ls=sh ? sh.querySelectorAll('div > div > div') : []; var rows=[]; ls.forEach(function(d){ if(d.parentNode && d.parentNode.parentNode===sh.firstChild && !d.children.length) rows.push(d); });
+          rows.slice(-n).forEach(function(d){ d.textContent=d.textContent.replace(/^📎\s*/,'🧾 '); }); }catch(e){} }
+      }
+    }
+    var to=setTimeout(function(){ fin([]); }, 4000);
+    var go=function(){
+      room.child('kd_common_meta').once('value').then(function(sn){
+        clearTimeout(to);
+        var m=sn.val()||{}, ids=Object.keys(m).filter(function(k){ return m[k]; }).sort(function(a,b){ return (m[a].at||0)-(m[b].at||0); });
+        fin(ids.map(function(id){ var d=m[id]||{}; return { id:'common_'+id, doc:{ name:d.name||'판매확인서', type:d.type||'', size:d.size||0, at:d.at||0, cat:'_sale', _common:id } }; }));
+      }, function(){ clearTimeout(to); fin([]); });
+    };
+    try{ if(typeof _migrateCommonDocsIfNeeded==='function') _migrateCommonDocsIfNeeded(go); else go(); }catch(e){ clearTimeout(to); fin([]); }
+  };
+  w.__sale=1; window._pbAllDocsOpen=w;
+})();
+</script>
+<script>
+/* ★(2026-12-22) 서류 골라서 공유·인쇄·다운로드 — 여러 건일 때 체크한 서류만
+   · 기본은 모두 체크 · 「전체 선택/해제」 · 1건이면 묻지 않고 바로 */
+window._kdPickDocs=function(rows, action, cb){
+  var ov=document.createElement('div');
+  ov.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;';
+  var box=document.createElement('div');
+  box.style.cssText='width:100%;max-width:380px;max-height:88vh;overflow:auto;background:#fff;border-radius:16px;padding:16px;box-shadow:0 16px 44px rgba(0,0,0,.4);font-family:inherit;';
+  var t=document.createElement('div'); t.style.cssText='font-size:15px;font-weight:900;color:#1E293B;margin-bottom:10px;'; t.textContent='☑️ '+action+'할 서류를 고르세요'; box.appendChild(t);
+  var all=document.createElement('label'); all.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:6px;border-radius:10px;background:#F1F5F9;font-size:13px;font-weight:900;color:#334155;cursor:pointer;';
+  var ca=document.createElement('input'); ca.type='checkbox'; ca.checked=true; ca.style.cssText='width:20px;height:20px;margin:0;cursor:pointer;';
+  all.appendChild(ca); all.appendChild(document.createTextNode('전체 선택 / 해제')); box.appendChild(all);
+  var cbs=[];
+  rows.forEach(function(r){
+    var l=document.createElement('label'); l.style.cssText='display:flex;align-items:center;gap:9px;padding:11px 10px;margin-bottom:6px;border:1.5px solid #CBD5E1;border-radius:11px;font-size:14px;font-weight:800;color:#1E293B;cursor:pointer;word-break:break-all;';
+    var c=document.createElement('input'); c.type='checkbox'; c.checked=true; c.style.cssText='width:22px;height:22px;margin:0;flex:none;cursor:pointer;';
+    var s=document.createElement('span'); s.textContent=r.label;
+    l.appendChild(c); l.appendChild(s); box.appendChild(l); cbs.push(c);
+    c.onchange=paint;
+  });
+  var go=document.createElement('button'); go.type='button';
+  go.style.cssText='display:block;width:100%;margin:6px 0 8px;padding:13px;border:none;border-radius:11px;font-size:15px;font-weight:900;color:#fff;background:#2563EB;cursor:pointer;font-family:inherit;';
+  var no=document.createElement('button'); no.type='button'; no.textContent='취소';
+  no.style.cssText='display:block;width:100%;padding:11px;border:none;border-radius:11px;font-size:14px;font-weight:800;color:#475569;background:#E2E8F0;cursor:pointer;font-family:inherit;';
+  function sel(){ var o=[]; cbs.forEach(function(c,i){ if(c.checked) o.push(i); }); return o; }
+  function paint(){ var n=sel().length; go.textContent=(n ? action+' ('+n+'건)' : '서류를 1건 이상 골라 주세요'); go.disabled=!n; go.style.opacity=n?'1':'.5'; ca.checked=(n===cbs.length); }
+  ca.onchange=function(){ cbs.forEach(function(c){ c.checked=ca.checked; }); paint(); };
+  go.onclick=function(){ var s=sel(); if(!s.length) return; try{ ov.remove(); }catch(e){} cb(s); };
+  no.onclick=function(){ try{ ov.remove(); }catch(e){} };
+  ov.onclick=function(e){ if(e.target===ov){ try{ ov.remove(); }catch(_){} } };
+  box.appendChild(go); box.appendChild(no); ov.appendChild(box); document.body.appendChild(ov); paint();
+  return ov;
+};
+
+(function(){
+  var fns={ _pbAllShare:'📤 공유', _pbAllPrint:'🖨️ 인쇄', _pbAllDownload:'⬇️ 다운로드' };
+  Object.keys(fns).forEach(function(n){
+    var f=window[n]; if(typeof f!=='function' || f.__pick) return;
+    var w=function(items){
+      if(!items || items.length<2) return f.apply(this, arguments);
+      var rows=items.map(function(it){ var d=it.doc||{}; return { label:(d._common?'🧾 ':(d.cat==='reg'?'📘 ':(d.cat==='insp'?'📗 ':'📎 ')))+(d.name||'서류') }; });
+      window._kdPickDocs(rows, fns[n], function(s){ f(s.map(function(i){ return items[i]; })); });
+    };
+    w.__pick=1; window[n]=w;
+  });
+})();
+</script>
+<script>
+/* ★(2026-12-22) 미리보기 인쇄도 골라서 — 「모든 서류 N건」 미리보기의 🖨️ 인쇄는 보이는 화면을 바로 인쇄하지 않고
+   서류 고르기(체크박스) 창을 거쳐 체크한 서류만 인쇄 · 서류 1건 미리보기는 지금처럼 바로 인쇄 */
+(function(){
+  var _o=window._pbPvOpen, _s=window._pbPvPrintShown;
+  if(typeof _o!=='function' || typeof _s!=='function' || _o.__pick) return;
+  var multi=false;
+  var w=function(title, items, acts){ multi=!!(items && items.length>=2 && acts && acts.print); return _o.apply(this, arguments); };
+  w.__pick=1; window._pbPvOpen=w;
+  window._pbPvPrintShown=function(){ if(multi && document.getElementById('_pbDocPv')) return false; return _s.apply(this, arguments); };
 })();
 </script>
 </body>
