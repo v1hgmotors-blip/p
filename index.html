@@ -28781,6 +28781,25 @@ function _pbAllDocsOpen(){
     print:function(){ _pbAllPrint(items); }
   });
 }
+/* ★(2026-12-23) 모든 서류 창 — 버튼 누른 뒤 닫으면 이 창으로 돌아오기
+   · 공유·미리보기·다운로드·인쇄를 누르면 이 창을 잠시 숨기고, 그 뒤에 뜬 창(미리보기·서류 고르기·공유 안내 등)이
+     모두 닫히면 「모든 서류」 목록 창을 다시 보여 줌 · 이 창의 「닫기」를 눌러야 완전히 닫힘 */
+function _pbSheetHideRun(ov, fn){
+  ov.style.display='none';
+  var added=[], seen=false, t0=Date.now(), mo=null;
+  try{ mo=new MutationObserver(function(ms){ ms.forEach(function(m){ Array.prototype.forEach.call(m.addedNodes, function(n){ if(n.nodeType===1 && n!==ov) added.push(n); }); }); }); mo.observe(document.body, {childList:true}); }catch(e){}
+  try{ fn(); }catch(e){ console.warn(e); }
+  function live(n){
+    if(!document.body.contains(n)) return false;
+    try{ var cs=getComputedStyle(n); if(cs.position!=='fixed' || cs.display==='none' || cs.visibility==='hidden') return false; var r=n.getBoundingClientRect(); return r.width>60 && r.height>60; }catch(e){ return false; }
+  }
+  var iv=setInterval(function(){
+    if(!document.body.contains(ov)){ clearInterval(iv); if(mo) mo.disconnect(); return; }
+    var on=!!document.getElementById('_pbDocPv') || added.some(live);
+    if(on){ seen=true; return; }
+    if(seen || Date.now()-t0>1500){ clearInterval(iv); if(mo) mo.disconnect(); ov.style.display='flex'; }
+  }, 250);
+}
 /* 공유·미리보기·다운로드·인쇄 선택 창 (여러 건용) */
 function _pbMultiSheet(title, lines, a){
   _pbSheetClose();
@@ -28794,7 +28813,7 @@ function _pbMultiSheet(title, lines, a){
     lines.forEach(function(l){ var d=document.createElement('div'); d.textContent=l; ul.appendChild(d); }); box.appendChild(ul); }
   function btn(label, bg, fn){ var b=document.createElement('button'); b.type='button'; b.textContent=label;
     b.style.cssText='display:block;width:100%;margin:0 0 8px;padding:13px;border:none;border-radius:11px;font-size:15px;font-weight:900;color:#fff;cursor:pointer;font-family:inherit;background:'+bg+';';
-    b.onclick=function(){ _pbSheetClose(); fn(); }; box.appendChild(b); }
+    b.onclick=function(){ _pbSheetHideRun(ov, fn); }; box.appendChild(b); }
   if(_kdShowShareBtn() && a.share) btn('📤 공유 (카톡·문자·메일·인쇄 앱 등)', '#16A34A', a.share);
   btn('👁️ 미리보기', '#F59E0B', a.preview);
   btn('⬇️ 다운로드', '#2563EB', a.download);
