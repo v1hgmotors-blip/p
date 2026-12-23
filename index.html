@@ -4984,7 +4984,7 @@ function _ownerBackupKey(){
 function saveOwnerList(list) {
   localStorage.setItem(LS_OWNER_LIST, JSON.stringify(list));
   try{ localStorage.setItem(_ownerBackupKey(), JSON.stringify(list)); }catch(e){} /* ★ 상사코드별 로컬 백업 */
-  if (typeof pushSettings === 'function') pushSettings({ ownerList: list });
+  if (typeof pushSettings === 'function') pushSettings({ ownerList: list, ownerListAt: Date.now() });   /* ★(2026-12-23) ownerListAt: 목록을 전부 지워도(빈 목록) 「지운 상태」가 서버에 남게 — 다른 기기·서류앱이 옛 목록을 다시 올리지 않음 */
 }
 function _restoreOwnerBackupIfEmpty(){
   try{
@@ -17171,8 +17171,8 @@ function applyRemoteSettings(data){
     }
   }
   /* ★ 차주 리스트 동기화 */
-  if(data.ownerList !== undefined){
-    var ol = Array.isArray(data.ownerList) ? data.ownerList : [];
+  if(data.ownerList !== undefined || data.ownerListAt !== undefined){   /* ★(2026-12-23) ownerListAt 만 있고 ownerList 가 없으면 = 추가 차주를 모두 지운 상태(빈 목록) */
+    var ol = Array.isArray(data.ownerList) ? data.ownerList : ((data.ownerList && typeof data.ownerList==='object') ? Object.keys(data.ownerList).map(function(k){ return data.ownerList[k]; }) : []);
     localStorage.setItem(LS_OWNER_LIST, JSON.stringify(ol));
     try{ if(ol.length) localStorage.setItem(_ownerBackupKey(), JSON.stringify(ol)); }catch(e){}
     var panel = document.getElementById('ownerPanel');
