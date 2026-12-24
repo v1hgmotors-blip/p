@@ -3608,7 +3608,7 @@ html.pb-mon-early.pb-mon-wait::before{content:'';position:fixed;inset:0;z-index:
     <div class="m-section" id="docsSection">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
         <div class="m-label" style="margin-bottom:0;">📎 서류 첨부 (출고서류)</div>
-        <button type="button" onclick="_pbSaleDocOpen()" title="판매확인서 공유·미리보기·다운로드·인쇄"
+        <button type="button" id="pbSaleDocBtn" onclick="_pbSaleDocOpen()" title="판매확인서 공유·미리보기·다운로드·인쇄"
                 style="flex-shrink:0;padding:6px 12px;border:none;border-radius:9px;background:#0F766E;color:#fff;font-size:12px;font-weight:900;cursor:pointer;font-family:inherit;box-shadow:0 2px 6px rgba(15,118,110,.25);">🧾 판매확인서</button>
       </div>
       <div style="height:6px;"></div>
@@ -8445,7 +8445,7 @@ function _pbRegAtEff(d){
 function _pbRegAtShow(d){
   var el=document.getElementById('mRegAtInfo'), ta=document.getElementById('mMemoInput');
   var _rt=_pbRegAtEff(d); var t=(d && d.car && _rt) ? ('🗓 최초등록 '+_pbRegAtFmt(_rt,true)) : '';
-  if(el) el.textContent=t;
+  if(el){ if(t){ el.innerHTML='<span style="display:inline-block">🗓</span> 최초등록 <span class="pb-rg-d" style="display:inline-block;font-family:system-ui,-apple-system,Roboto,\'Noto Sans KR\',sans-serif;font-variant-emoji:text;letter-spacing:0;">'+String(_pbRegAtFmt(_rt,true)).replace(/[<>&]/g,'')+'</span>'; } else el.textContent=''; }   /* ★(2026-12-24) 달력 그림 뒤 숫자 벌어짐 방지 */
   if(ta) ta.classList.toggle('has-regat', !!t);
 }
 function showTooltip(el, memo, regAt){
@@ -14727,6 +14727,7 @@ function loadSlotDocs(){
   ref.child(key).once('value').then(function(snap){
     _curDocs = snap.val()||{};
     _renderDocList();
+    try{ _pbPgFill(key); _pbSaleBtnUpd(); }catch(e){}   /*PBPAGES_V1*/
   }).catch(function(){
     box.innerHTML='<div style="font-size:12px;font-weight:700;color:#EF4444;">서류 목록을 불러오지 못했습니다.</div>';
   });
@@ -15114,7 +15115,7 @@ function _saveCommonDoc(name,type,dataUrl,size,cb){
   if(!room){ if(cb)cb(); return; }
   var docId='c'+Date.now()+Math.floor(Math.random()*1000);
   var meta={ name:name, type:type, size:size, at:Date.now() };
-  try{ var _cp=_kdPgCount(dataUrl); if(_cp>0) meta.pg=_cp; }catch(e){}   /*COMMONPG_V1*/
+  try{ var _cp=_kdPgCount(dataUrl); if(_cp>0){ meta.pg=_cp; meta.pgv=2; } }catch(e){}   /*COMMONPG_V1*/
   var updates={};
   updates['kd_common_meta/'+docId]=meta;
   updates['kd_common_data/'+docId]=dataUrl;
@@ -15171,7 +15172,7 @@ function _pbSyncDocCounts(key, cb){
     var total=reg+insp+other;
     var cref=roomRef.child('kd_doc_counts/'+key);
     var _ps=_kdPgSums(m);   /* ★ 장수 — 서류앱과 같은 규격 */
-    var op = total>0 ? cref.set({reg:reg, insp:insp, other:other, regPg:_ps.regPg, inspPg:_ps.inspPg, otherPg:_ps.otherPg, pgOk:_ps.pgOk}) : cref.remove();
+    var op = total>0 ? cref.set({reg:reg, insp:insp, other:other, regPg:_ps.regPg, inspPg:_ps.inspPg, otherPg:_ps.otherPg, pgOk:_ps.pgOk, pgv2:1}) : cref.remove();
     op.then(function(){ if(cb) cb(); }).catch(function(){ if(cb) cb(); });
   }).catch(function(){ if(cb) cb(); });
 }
@@ -15185,7 +15186,7 @@ function _saveDoc(key, name, type, dataUrl, size, cat, cb){
   if(!code || typeof fbDb==='undefined' || !fbDb){ showAlert('⚠️ Firebase 연결 후 서류를 첨부할 수 있습니다.'); if(cb) cb(); return; }
   var docId='d'+Date.now()+Math.floor(Math.random()*1000);
   var meta={ name:name, type:type, size:size, at:Date.now(), cat:(cat==='reg'||cat==='insp')?cat:'' };  /* ★ 서류앱과 동일 규격 */
-  try{ var _pg=_kdPgCount(dataUrl); if(_pg>0) meta.pg=_pg; }catch(e){}   /* ★ 장수 기록 */
+  try{ var _pg=_kdPgCount(dataUrl); if(_pg>0){ meta.pg=_pg; meta.pgv=2; } }catch(e){}   /* ★ 장수 기록 */
   var updates={};
   updates['kd_docs/'+key+'/'+docId]=meta;
   updates['kd_docs_data/'+key+'/'+docId]=dataUrl;
@@ -32456,15 +32457,75 @@ function _kdPgCount(u){
   try{ u=String(u||''); var m=/^data:([^;,]+)[^,]*,/.exec(u); if(!m) return 0;
     if(!/pdf/i.test(m[1])) return 1;
     var s=atob(u.slice(m[0].length));
-    var n=(s.match(/\/Type\s*\/Page(?![a-zA-Z])/g)||[]).length; if(n>0) return n;
-    var c=0, re=/\/Count\s+(\d+)/g, x; while((x=re.exec(s))){ c=Math.max(c, parseInt(x[1],10)||0); } return c;
+    /*PGFIX_V2*/ /* 최상위 페이지 목록(/Type /Pages, 부모 없음)의 /Count를 우선 — 편집·페이지 삭제된 PDF에 남은 옛 페이지 기록 때문에 장수가 많게 세지던 문제 */
+    var re=/\/Type\s*\/Pages(?![a-zA-Z])/g, x, root=0;
+    while((x=re.exec(s))){ var a=s.lastIndexOf('obj',x.index), b=s.indexOf('endobj',x.index); if(a<0||b<0) continue; var dd=s.slice(a,b); if(/\/Parent\s+\d+\s+\d+\s+R/.test(dd)) continue; var cc=/\/Count\s+(\d+)/.exec(dd); if(cc) root=parseInt(cc[1],10)||0; }
+    if(root>0) return root;
+    var n=(s.match(/\/Type\s*\/Page(?![a-zA-Z])/g)||[]).length; return n;
   }catch(e){ return 0; }
 }
 function _kdPgSums(m){
   var r={regPg:0,inspPg:0,otherPg:0,pgOk:1};
-  Object.keys(m||{}).forEach(function(id){ var d=m[id]; if(!d) return; var p=parseInt(d.pg,10)||0; if(p<=0){ r.pgOk=0; p=1; }
+  Object.keys(m||{}).forEach(function(id){ var d=m[id]; if(!d) return; var p=parseInt(d.pg,10)||0; if(p<=0){ r.pgOk=0; p=1; } else if(p>1 && d.type==='pdf' && d.pgv!==2){ r.pgOk=0; }   /* 예전 방식으로 센 여러 장 PDF는 다시 셈 */
     var ct=(d.cat||''); if(ct==='reg') r.regPg+=p; else if(ct==='insp') r.inspPg+=p; else r.otherPg+=p; });
   return r;
+}
+</script>
+<script>/*PBPAGES_JS*/
+/* ★(2026-12-24) 주차현황판 서류 장수: 모달을 열면 장수 기록이 없는 서류만 조용히 받아서 셈(처음 한 번) + 판매확인서 버튼에 장수 */
+function _pbPgNeed(d){ var p=parseInt((d||{}).pg,10)||0; return !(p>0) || (p>1 && d.type==='pdf' && d.pgv!==2); }
+function _pbPgOfData(u, cb){
+  var n=_kdPgCount(u); if(n>0){ cb(n); return; }
+  if(!/^data:[^;,]*pdf/i.test(String(u||''))){ cb(1); return; }
+  try{ _ensurePdfLib(function(ok){ if(!ok || !window.PDFLib){ cb(1); return; }
+    try{ var b=atob(String(u).split(',')[1]||''), a=new Uint8Array(b.length); for(var i=0;i<b.length;i++) a[i]=b.charCodeAt(i);
+      PDFLib.PDFDocument.load(a,{ignoreEncryption:true}).then(function(doc){ cb(doc.getPageCount()||1); }).catch(function(){ cb(1); }); }catch(e){ cb(1); } }); }catch(e){ cb(1); }
+}
+var _pbPgBusy={};
+function _pbPgFill(key){
+  try{
+    if(!key || _pbPgBusy[key]) return; var ref=_docsRoomRef(); if(!ref) return; var room=ref.parent;
+    var ids=Object.keys(_curDocs||{}).filter(function(id){ return _curDocs[id] && _pbPgNeed(_curDocs[id]); });
+    if(!ids.length) return;
+    _pbPgBusy[key]=1; var i=0, changed=false;
+    (function next(){
+      if(i>=ids.length){ delete _pbPgBusy[key]; if(changed){ try{ if(_lastDocCarKey===key) _renderDocList(); }catch(e){} try{ _pbSyncDocCounts(key); }catch(e){} } return; }
+      var id=ids[i++];
+      room.child('kd_docs_data/'+key+'/'+id).once('value').then(function(s){
+        var u=s.val(); if(!u){ setTimeout(next,200); return; }
+        _pbPgOfData(u, function(n){ var up={}; up['kd_docs/'+key+'/'+id+'/pg']=n; up['kd_docs/'+key+'/'+id+'/pgv']=2;
+          room.update(up).catch(function(){}).then(function(){ try{ if(_lastDocCarKey===key && _curDocs[id]){ _curDocs[id].pg=n; _curDocs[id].pgv=2; } }catch(e){} changed=true; setTimeout(next,300); }); });
+      }).catch(function(){ setTimeout(next,300); });
+    })();
+  }catch(e){}
+}
+var _pbSaleMeta=null, _pbSaleAt=0, _pbSaleBusy=false;
+function _pbSaleBtnSet(){
+  var b=document.getElementById('pbSaleDocBtn'); if(!b) return;
+  var m=_pbSaleMeta||{}, ids=Object.keys(m).filter(function(k){ return m[k]; }), lbl='🧾 판매확인서';
+  if(ids.length===1){ var p=parseInt(m[ids[0]].pg,10)||0; lbl+=' '+(p>0?p:1); }
+  else if(ids.length>1){ var s=0; ids.forEach(function(k){ var p=parseInt(m[k].pg,10)||0; s+=(p>0?p:1); }); lbl+=' '+ids.length+'건('+s+'장)'; }
+  b.textContent=lbl;
+}
+function _pbSaleBtnUpd(){
+  try{
+    var room=(typeof _commonRoomRef==='function')?_commonRoomRef():null; if(!room) return;
+    if(_pbSaleMeta && Date.now()-_pbSaleAt<60000){ _pbSaleBtnSet(); return; }
+    room.child('kd_common_meta').once('value').then(function(sn){
+      _pbSaleMeta=sn.val()||{}; _pbSaleAt=Date.now(); _pbSaleBtnSet();
+      if(_pbSaleBusy) return;
+      var need=Object.keys(_pbSaleMeta).filter(function(k){ return _pbSaleMeta[k] && _pbPgNeed(_pbSaleMeta[k]); });
+      if(!need.length) return; _pbSaleBusy=true; var i=0;
+      (function next(){
+        if(i>=need.length){ _pbSaleBusy=false; _pbSaleBtnSet(); return; }
+        var id=need[i++];
+        room.child('kd_common_data/'+id).once('value').then(function(s){ var u=s.val(); if(!u){ next(); return; }
+          _pbPgOfData(u, function(n){ var up={}; up['kd_common_meta/'+id+'/pg']=n; up['kd_common_meta/'+id+'/pgv']=2;
+            room.update(up).catch(function(){}).then(function(){ try{ _pbSaleMeta[id].pg=n; _pbSaleMeta[id].pgv=2; }catch(e){} _pbSaleBtnSet(); setTimeout(next,300); }); });
+        }).catch(function(){ next(); });
+      })();
+    }).catch(function(){});
+  }catch(e){}
 }
 </script>
 </body>
