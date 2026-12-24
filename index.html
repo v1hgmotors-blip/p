@@ -1,6 +1,43 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>/*LSQUOTA_V1*/
+/* ★(2026-12-24) 기기 저장공간(localStorage) 가득 참 대비
+   가득 차면 저장 중 오류(QuotaExceededError, 코드 22)가 나서 Firebase 수신 처리가 중간에 끊기고
+   「Firebase 연결 중/재연결 대기」가 반복되던 문제 → 오래된 자동백업·스냅샷부터 정리하고 다시 저장.
+   그래도 안 되면 오류를 내지 않고 넘어감(서버 데이터가 원본이라 화면·동기화는 계속 됨). */
+(function(){
+  try{
+    var S=window.Storage && Storage.prototype; if(!S || S._kdQuota) return;
+    var orig=S.setItem; S._kdQuota=1;
+    function isQ(e){ return e && (e.code===22 || e.code===1014 || /quota/i.test(String(e.name||'')+String(e.message||''))); }
+    function keys(st){ var a=[]; try{ for(var i=0;i<st.length;i++){ var k=st.key(i); if(k!=null) a.push(k); } }catch(e){} return a; }
+    function dropOld(st, pre, keepN){ var ks=keys(st).filter(function(k){ return k.indexOf(pre)===0; }).sort(); var n=0; for(var i=0;i<ks.length-keepN;i++){ try{ st.removeItem(ks[i]); n++; }catch(e){} } return n; }
+    function free(st, step){
+      var n=0;
+      if(step===0){ n+=dropOld(st,'pb_snapshot_',1); n+=dropOld(st,'pb_auto_backup_',1); ['pb_pre_overwrite_snaps','pb_undo_snapshot','pb_lag_log','pb_view_log','pb_pre_clear_backup','pb_shift_backup'].forEach(function(k){ if(st.getItem(k)!=null){ try{ st.removeItem(k); n++; }catch(e){} } }); }
+      else if(step===1){ n+=dropOld(st,'pb_snapshot_',0); n+=dropOld(st,'pb_auto_backup_',0); ['pb_offline_snapshot','pb_backup_am','pb_backup_pm','pb_daily_backup'].forEach(function(k){ if(st.getItem(k)!=null){ try{ st.removeItem(k); n++; }catch(e){} } }); }
+      return n;
+    }
+    var warned=0;
+    S.setItem=function(k,v){
+      try{ return orig.call(this,k,v); }
+      catch(e){
+        if(!isQ(e)) throw e;
+        for(var step=0; step<2; step++){
+          var n=free(this, step);
+          try{ console.warn('[저장공간] 가득 참 → 오래된 백업 '+n+'개 정리 후 다시 저장: '+k); }catch(_){}
+          try{ return orig.call(this,k,v); }catch(e2){ if(!isQ(e2)) throw e2; }
+        }
+        try{ console.warn('[저장공간] 정리 후에도 공간 부족 — 이 항목은 기기에 저장하지 않음: '+k); }catch(_){}
+        if(!warned){ warned=1; setTimeout(function(){ try{ if(typeof showToast==='function') showToast('⚠️ 이 기기의 앱 저장공간이 가득 찼습니다 — 오래된 자동백업을 정리했습니다. 서버(Firebase) 데이터는 정상입니다','info'); }catch(_){} }, 1500); }
+        return;   /* 오류를 던지지 않음 → 동기화가 끊기지 않게 */
+      }
+    };
+  }catch(e){}
+})();
+</script>
+
 <script>/* ★(2026-12-21) ntfy 전송 방식 보정 · ★(2026-12-21c) ntfy 서버 대신발송
    ntfy.sh가 브라우저 앱에서 직접 보내는 요청을 차단함(403 · {"code":40399,"error":"blocked"} — 웹주소·파일 모두)
    → ntfy.sh 로 보내는 POST/PUT 을 가로채 Firebase kd_rooms/{코드}/ntfy_queue 에 기록 → 알림톡 서버(onNtfyQueue)가 대신 전송
@@ -17716,15 +17753,15 @@ function _applySlotSnapshot(snap){
 var _pbReT=null, _pbReN=0, _pbReLastAt=0, _pbReMsgAt={};
 function _pbReErr(err, src){
   try{
-    var why=String((err&&(err.code||err.message))||err||'unknown').slice(0,80);
+    var why=String((err&&((err.name&&err.name!=='Error'?err.name:'')||err.code||err.message))||err||'unknown').slice(0,80);   /* ★ 코드 22 → QuotaExceededError */
     console.warn('[재연결] '+src+' 오류:', why);
     try{ window._pbLastFbErr={src:src, why:why, at:Date.now()}; }catch(e){}
     if(Date.now()-_pbReLastAt>600000) _pbReN=0;
     _pbReLastAt=Date.now();
     if(src==='lite'){ try{ _fbSyncMarkReady('fb-error'); }catch(e){} }   /* (원래 동작 유지) 슬롯 오류는 12초 타임아웃이 처리 */
-    try{ setDot('off','재연결 대기 ('+(/permission/i.test(why)?'읽기 권한 없음':why.slice(0,24))+')'); }catch(e){}
+    try{ setDot('off','재연결 대기 ('+(/permission/i.test(why)?'읽기 권한 없음':(/quota/i.test(why)?'기기 저장공간 가득 참':why.slice(0,24)))+')'); }catch(e){}
     if(!_pbReMsgAt[why] || Date.now()-_pbReMsgAt[why]>600000){ _pbReMsgAt[why]=Date.now();
-      try{ if(typeof showToast==='function') showToast('⚠️ Firebase 읽기 오류: '+(/permission/i.test(why)?'읽기 권한 없음(보안규칙 확인)':why)+' — 자동으로 다시 연결합니다','info'); }catch(e){} }
+      try{ if(typeof showToast==='function') showToast('⚠️ Firebase 읽기 오류: '+(/permission/i.test(why)?'읽기 권한 없음(보안규칙 확인)':(/quota/i.test(why)?'기기 저장공간 가득 참':why))+' — 자동으로 다시 연결합니다','info'); }catch(e){} }
     if(_pbReT) return true;   /* 이미 재연결 예약됨 */
     var dl=[15000,30000,60000,120000,300000][Math.min(_pbReN,4)]; _pbReN++;
     _pbReT=setTimeout(function(){ _pbReT=null;
