@@ -32528,5 +32528,77 @@ function _pbSaleBtnUpd(){
   }catch(e){}
 }
 </script>
+<script>/*SALEPP_V1*/
+/* ★(2026-12-24) 판매확인서(공통서류) 쪽 고르기: 2쪽 이상 PDF면 공유·다운로드·인쇄 전에 「몇 쪽을 쓸지」 체크창
+   · 기본은 전체 체크 → 그대로 누르면 예전과 똑같이 원본 사용
+   · 일부만 고르면 그 쪽만 담은 PDF를 새로 만들어 사용(원본은 그대로) */
+function _kdB64ToU8(d){ var b=atob(String(d).split(',')[1]||''), a=new Uint8Array(b.length); for(var i=0;i<b.length;i++) a[i]=b.charCodeAt(i); return a; }
+function _kdU8ToPdfUrl(u8){ var bin='', ch=0x8000; for(var i=0;i<u8.length;i+=ch){ bin+=String.fromCharCode.apply(null, u8.subarray(i,i+ch)); } return 'data:application/pdf;base64,'+btoa(bin); }
+function _kdPagePick(doc, verb, cb){
+  try{
+    var data=String((doc&&doc.data)||''), name=(doc&&doc.name)||'판매확인서.pdf';
+    if(!/^data:[^;,]*pdf/i.test(data) || typeof _ensurePdfLib!=='function'){ cb(doc); return; }
+    _ensurePdfLib(function(ok){
+      if(!ok || !window.PDFLib){ cb(doc); return; }
+      PDFLib.PDFDocument.load(_kdB64ToU8(data),{ignoreEncryption:true}).then(function(src){
+        var n=src.getPageCount(); if(n<=1){ cb(doc); return; }
+        var old=document.getElementById('_kdPgPickOv'); if(old) old.remove();
+        var ov=document.createElement('div'); ov.id='_kdPgPickOv';
+        ov.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px;font-family:inherit;';
+        var rows='';
+        for(var i=0;i<n;i++){ rows+='<label style="display:flex;align-items:center;gap:10px;padding:8px;border:1.5px solid #CBD5E1;border-radius:11px;margin-bottom:8px;cursor:pointer;background:#F8FAFC;">'
+          +'<input type="checkbox" class="_kdPgChk" data-i="'+i+'" checked style="width:22px;height:22px;flex:none;">'
+          +'<span style="flex:none;width:64px;height:84px;border:1px solid #E2E8F0;border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;" id="_kdPgTh'+i+'"><span style="font-size:11px;color:#94A3B8;">…</span></span>'
+          +'<span style="font-size:15px;font-weight:900;color:#1E293B;">'+(i+1)+'쪽</span></label>'; }
+        ov.innerHTML='<div style="width:100%;max-width:360px;max-height:88vh;overflow:auto;background:#fff;border-radius:16px;padding:16px;box-shadow:0 14px 40px rgba(0,0,0,.35);">'
+          +'<div style="font-size:15px;font-weight:900;color:#1E293B;margin-bottom:4px;word-break:break-all;">📄 '+String(name).replace(/[<>&"]/g,'')+'</div>'
+          +'<div style="font-size:12px;font-weight:700;color:#64748B;margin-bottom:10px;">'+verb+'할 쪽을 고르세요 (전체 '+n+'쪽)</div>'
+          +'<label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;font-weight:900;color:#0F766E;cursor:pointer;"><input type="checkbox" id="_kdPgAll" checked style="width:20px;height:20px;"> 전체 선택</label>'
+          +rows
+          +'<div style="display:flex;gap:8px;margin-top:6px;"><button type="button" id="_kdPgNo" style="flex:1;padding:12px;border:none;border-radius:11px;background:#E2E8F0;color:#475569;font-size:14px;font-weight:900;font-family:inherit;cursor:pointer;">취소</button>'
+          +'<button type="button" id="_kdPgOk" style="flex:2;padding:12px;border:none;border-radius:11px;background:#0F766E;color:#fff;font-size:14px;font-weight:900;font-family:inherit;cursor:pointer;">'+verb+' ('+n+'쪽)</button></div></div>';
+        document.body.appendChild(ov);
+        ov.onclick=function(e){ if(e.target===ov) ov.remove(); };
+        var chks=[].slice.call(ov.querySelectorAll('._kdPgChk')), all=ov.querySelector('#_kdPgAll'), okb=ov.querySelector('#_kdPgOk');
+        function upd(){ var k=chks.filter(function(c){ return c.checked; }).length; all.checked=(k===n); okb.textContent=verb+' ('+k+'쪽)'; okb.disabled=!k; okb.style.opacity=k?'1':'.45'; }
+        chks.forEach(function(c){ c.onchange=upd; });
+        all.onchange=function(){ chks.forEach(function(c){ c.checked=all.checked; }); upd(); };
+        ov.querySelector('#_kdPgNo').onclick=function(){ ov.remove(); };
+        okb.onclick=function(){
+          var sel=chks.filter(function(c){ return c.checked; }).map(function(c){ return parseInt(c.dataset.i,10); });
+          if(!sel.length) return;
+          ov.remove();
+          if(sel.length===n){ cb(doc); return; }
+          PDFLib.PDFDocument.create().then(function(out){
+            return out.copyPages(src, sel).then(function(pgs){ pgs.forEach(function(p){ out.addPage(p); }); return out.save(); });
+          }).then(function(u8){
+            var nm=String(name).replace(/\.pdf$/i,'')+'_'+sel.map(function(i){ return i+1; }).join(',')+'쪽.pdf';
+            var d2={}; for(var k in doc){ d2[k]=doc[k]; } d2.data=_kdU8ToPdfUrl(u8); d2.name=nm; d2.size=u8.length; cb(d2);
+          }).catch(function(){ cb(doc); });
+        };
+        /* 미리보기 그림(천천히 채움) */
+        try{ if(typeof _kdPdfToImageFiles==='function') _kdPdfToImageFiles(data, name).then(function(files){
+          files.forEach(function(f,i){ var th=document.getElementById('_kdPgTh'+i); if(!th) return; var u=URL.createObjectURL(f); th.innerHTML='<img src="'+u+'" style="max-width:100%;max-height:100%;display:block;">'; });
+        }).catch(function(){}); }catch(e){}
+      }).catch(function(){ cb(doc); });
+    });
+  }catch(e){ cb(doc); }
+}
+</script>
+<script>/*SALEPP_BOARD*/
+(function(){
+  function isC(doc,id){ return /^common_/.test(String(id||'')) || !!(doc&&doc._common); }
+  [['_pbDocShare','공유'],['_pbDocDownload','다운로드'],['_pbDocPrint','인쇄']].forEach(function(p){
+    var o=window[p[0]]; if(typeof o!=='function') return;
+    window[p[0]]=function(doc,id){
+      if(!isC(doc,id)) return o.apply(this, arguments);
+      _pbGetFullDoc(doc, id, function(full){
+        if(!full || !full.data){ return o(doc, id); }
+        _kdPagePick(full, p[1], function(d2){ o(d2, d2===full ? id : String(id)+'_pp'); });
+      });
+    };
+  });
+})();
+</script>
 </body>
 </html>
