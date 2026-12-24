@@ -1,6 +1,19 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>/*TEAMADD_V1*/
+/* ★(2026-12-24) 제휴점 타다할부 명단에 「박윤철 010-4015-8935」 추가 — 예전 기본 명단을 그대로 쓰는 저장값도 자동으로 새 명단으로 보이게 */
+function _kdTeamUp(s){
+  try{ s=String(s==null?'':s); if(!s || s.indexOf('4015-8935')>=0) return s;
+    var t=s.replace(/\s+$/,'');
+    if(/010-4456-7603\s*정효성$/.test(t)) return t+'\n🔴 팀 장 :010-4015-8935 박윤철';
+    if(/정효성\s*010-4456-7603$/.test(t)) return t+' 👤담당: 박윤철 010-4015-8935';
+    return s;
+  }catch(e){ return s; }
+}
+(function(){ try{ ['pb_promo_detail','kd_right_header','pb_promo_text'].forEach(function(k){ var v=localStorage.getItem(k); if(v){ var n=_kdTeamUp(v); if(n!==v) localStorage.setItem(k,n); } }); }catch(e){} })();
+</script>
+
 <script>/*LSQUOTA_V1*/
 /* ★(2026-12-24) 기기 저장공간(localStorage) 가득 참 대비
    가득 차면 저장 중 오류(QuotaExceededError, 코드 22)가 나서 Firebase 수신 처리가 중간에 끊기고
@@ -7724,7 +7737,7 @@ function openPromoEdit(){
   /* ★ 상세 정보 프리필 */
   try{
     var _pd=document.getElementById('promoDetailText');
-    if(_pd) _pd.value=localStorage.getItem('pb_promo_detail')||'* 제휴점 타다할부 *\n🔴 본부장: 010-2441-6441 박 선\n🔴 팀 장 :010-9076-8935 박나연\n🔴 팀 장 :010-4456-7603 정효성';
+    if(_pd) _pd.value=localStorage.getItem('pb_promo_detail')||'* 제휴점 타다할부 *\n🔴 본부장: 010-2441-6441 박 선\n🔴 팀 장 :010-9076-8935 박나연\n🔴 팀 장 :010-4456-7603 정효성\n🔴 팀 장 :010-4015-8935 박윤철';
   }catch(e){}
   var fs=parseInt(localStorage.getItem(LS_PROMO_FS))||20;
   var col=localStorage.getItem(LS_PROMO_COLOR)||'#CC0000';
@@ -14738,7 +14751,7 @@ function _renderDocList(){
     var catBadge=document.createElement('span');
     catBadge.style.cssText='flex-shrink:0;font-size:10px;font-weight:900;border-radius:6px;padding:2px 6px;'
       + (_cat==='reg' ? 'background:#EFF6FF;color:#1D4ED8;' : (_cat==='insp' ? 'background:#F5F3FF;color:#7C3AED;' : 'background:#F1F5F9;color:#64748B;'));
-    catBadge.textContent=(_cat==='reg' ? '📘등록증' : (_cat==='insp' ? '📗점검표' : '📎기타'));
+    catBadge.textContent=(_cat==='reg' ? '📘등록증' : (_cat==='insp' ? '📗점검표' : '📎기타'))+((parseInt(d.pg,10)||0)>0?(' '+parseInt(d.pg,10)+'장'):'');   /* ★ 장수 */
     var nameSpan=document.createElement('div');
     nameSpan.style.cssText='flex:1;min-width:0;font-size:12px;font-weight:700;color:#1E293B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
     nameSpan.textContent=icon+' '+(d.name||'서류')+(d.size?' ('+Math.round(d.size/1024)+'KB)':'');
@@ -15101,6 +15114,7 @@ function _saveCommonDoc(name,type,dataUrl,size,cb){
   if(!room){ if(cb)cb(); return; }
   var docId='c'+Date.now()+Math.floor(Math.random()*1000);
   var meta={ name:name, type:type, size:size, at:Date.now() };
+  try{ var _cp=_kdPgCount(dataUrl); if(_cp>0) meta.pg=_cp; }catch(e){}   /*COMMONPG_V1*/
   var updates={};
   updates['kd_common_meta/'+docId]=meta;
   updates['kd_common_data/'+docId]=dataUrl;
@@ -15156,7 +15170,8 @@ function _pbSyncDocCounts(key, cb){
       var ct=(d.cat||''); if(ct==='reg') reg++; else if(ct==='insp') insp++; else other++; });
     var total=reg+insp+other;
     var cref=roomRef.child('kd_doc_counts/'+key);
-    var op = total>0 ? cref.set({reg:reg, insp:insp, other:other}) : cref.remove();
+    var _ps=_kdPgSums(m);   /* ★ 장수 — 서류앱과 같은 규격 */
+    var op = total>0 ? cref.set({reg:reg, insp:insp, other:other, regPg:_ps.regPg, inspPg:_ps.inspPg, otherPg:_ps.otherPg, pgOk:_ps.pgOk}) : cref.remove();
     op.then(function(){ if(cb) cb(); }).catch(function(){ if(cb) cb(); });
   }).catch(function(){ if(cb) cb(); });
 }
@@ -15170,6 +15185,7 @@ function _saveDoc(key, name, type, dataUrl, size, cat, cb){
   if(!code || typeof fbDb==='undefined' || !fbDb){ showAlert('⚠️ Firebase 연결 후 서류를 첨부할 수 있습니다.'); if(cb) cb(); return; }
   var docId='d'+Date.now()+Math.floor(Math.random()*1000);
   var meta={ name:name, type:type, size:size, at:Date.now(), cat:(cat==='reg'||cat==='insp')?cat:'' };  /* ★ 서류앱과 동일 규격 */
+  try{ var _pg=_kdPgCount(dataUrl); if(_pg>0) meta.pg=_pg; }catch(e){}   /* ★ 장수 기록 */
   var updates={};
   updates['kd_docs/'+key+'/'+docId]=meta;
   updates['kd_docs_data/'+key+'/'+docId]=dataUrl;
@@ -17195,7 +17211,7 @@ function applyRemoteSettings(data){
   /* 제휴점 문구 */
   if(data.promoLogoTs!==undefined){ try{ _promoLogoSync(data.promoLogoTs); }catch(e){} }
   if(data.promoDetail!==undefined){
-    try{ localStorage.setItem('pb_promo_detail', String(data.promoDetail||'')); }catch(e){}
+    try{ localStorage.setItem('pb_promo_detail', _kdTeamUp(String(data.promoDetail||''))); }catch(e){}
   }
   if(data.promoText!==undefined){
     localStorage.setItem(LS_PROMO_TEXT,data.promoText);
@@ -25386,7 +25402,7 @@ window._drawQRCanvas = function(container, text, size){
             + (function(){ try{ var _sl=_getData()[_gidx2id(slotIdx)]; return (_sl&&_sl.safe6)?'&sf=1':''; }catch(e){ return ''; } })() /* ★ 세이프6 */
             /* ★ FIX(2026-10-06): 저장 전 새 기기에서도 제휴점 문구가 약도에 나오도록
                하드코딩 기본값을 폴백으로 쓴다 (아래 약도링크와 같은 값). 저장값이 있으면 그 값이 우선. */
-            + (function(){ try{ var _pt=(localStorage.getItem('pb_promo_detail')||localStorage.getItem('pb_promo_text')||'* 제휴점 타다할부 *\n🔴 본부장: 010-2441-6441 박 선\n🔴 팀 장 :010-9076-8935 박나연\n🔴 팀 장 :010-4456-7603 정효성').trim(); return _pt?('&pt='+encodeURIComponent(_pt)):''; }catch(e){ return ''; } })() /* ★ 제휴점 */
+            + (function(){ try{ var _pt=(localStorage.getItem('pb_promo_detail')||localStorage.getItem('pb_promo_text')||'* 제휴점 타다할부 *\n🔴 본부장: 010-2441-6441 박 선\n🔴 팀 장 :010-9076-8935 박나연\n🔴 팀 장 :010-4456-7603 정효성\n🔴 팀 장 :010-4015-8935 박윤철').trim(); return _pt?('&pt='+encodeURIComponent(_pt)):''; }catch(e){ return ''; } })() /* ★ 제휴점 */
             + (window._lastDispatchEid ? '&eid=' + encodeURIComponent(window._lastDispatchEid) : ''); /* ★ 불출건 ID */
         }
       }catch(e){ _qrUrl=''; }
@@ -25881,7 +25897,7 @@ window._drawQRCanvas = function(container, text, size){
       }catch(e){}
       /* ★ 제휴점 정보 동봉 — 약도 페이지에 표시 (상세 우선, 없으면 헤더 한 줄) */
       try{
-        var _pt = localStorage.getItem('pb_promo_detail')||'* 제휴점 타다할부 *\n🔴 본부장: 010-2441-6441 박 선\n🔴 팀 장 :010-9076-8935 박나연\n🔴 팀 장 :010-4456-7603 정효성';
+        var _pt = localStorage.getItem('pb_promo_detail')||'* 제휴점 타다할부 *\n🔴 본부장: 010-2441-6441 박 선\n🔴 팀 장 :010-9076-8935 박나연\n🔴 팀 장 :010-4456-7603 정효성\n🔴 팀 장 :010-4015-8935 박윤철';
         if(!_pt.trim()){
           _pt = (localStorage.getItem('pb_promo_text')||'').replace(/[^0-9A-Za-z가-힣:\-\s]/g,'').trim();
         }
@@ -32432,5 +32448,24 @@ window._kdPickDocs=function(rows, action, cb){
   html:not(.pb-mon-car) #pbMonShow .dpm-qr,html:not(.pb-mon-car) #pbMonShow .dpm-qr canvas{width:clamp(80px,11vh,130px) !important;height:clamp(80px,11vh,130px) !important;}
 }
 </style>
+<script>/*DOCPAGES_V1*/
+/* ★(2026-12-24) 서류 장수 표시: 파일 개수 대신 실제 페이지(장) 수
+   · 저장할 때 PDF 페이지 수를 세어 서류 정보(pg)에 기록, 사진은 1장
+   · 개수 경로(kd_doc_counts)에 regPg·inspPg·otherPg·pgOk 함께 기록 */
+function _kdPgCount(u){
+  try{ u=String(u||''); var m=/^data:([^;,]+)[^,]*,/.exec(u); if(!m) return 0;
+    if(!/pdf/i.test(m[1])) return 1;
+    var s=atob(u.slice(m[0].length));
+    var n=(s.match(/\/Type\s*\/Page(?![a-zA-Z])/g)||[]).length; if(n>0) return n;
+    var c=0, re=/\/Count\s+(\d+)/g, x; while((x=re.exec(s))){ c=Math.max(c, parseInt(x[1],10)||0); } return c;
+  }catch(e){ return 0; }
+}
+function _kdPgSums(m){
+  var r={regPg:0,inspPg:0,otherPg:0,pgOk:1};
+  Object.keys(m||{}).forEach(function(id){ var d=m[id]; if(!d) return; var p=parseInt(d.pg,10)||0; if(p<=0){ r.pgOk=0; p=1; }
+    var ct=(d.cat||''); if(ct==='reg') r.regPg+=p; else if(ct==='insp') r.inspPg+=p; else r.otherPg+=p; });
+  return r;
+}
+</script>
 </body>
 </html>
