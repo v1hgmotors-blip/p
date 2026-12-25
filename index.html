@@ -406,7 +406,7 @@ window._PB_NS_OK = null;         /* 격리 성공 여부(진단용): true/false/
   <meta name="apple-mobile-web-app-title" content="주차현황판">
   <meta name="application-name" content="주차현황판">
   <meta name="theme-color" content="#FEE500">
-  <link rel="manifest" id="pwaManifest" href="park.webmanifest" data-static="1">
+  <link rel="manifest" id="pwaManifest">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>🚗 주차위치 현황판</title>
 <style>
@@ -13486,7 +13486,7 @@ function _pushSearchDispatchToHist(slotIdx, carNo, dealerName, dealerPhone, deal
       }
     }catch(e){}
     /* ★(2026-11-03) 차주 이름도 함께 전달 — 키불출앱 이력에 「차량번호 (차주)」로 표시 */
-    var _cOwner = (function(){ try{ var d=getSlot(slotIdx)||{}; var o=String(d.owner||'').trim();
+    var _cOwner = (function(){ try{ if(typeof slotIdx==='string' && slotIdx.indexOf('pmb_')===0){ var _pb=window._pmbApi&&window._pmbApi.get(slotIdx.slice(4)); return _pb?String(_pb.owner||'').trim():''; } var d=getSlot(slotIdx)||{}; var o=String(d.owner||'').trim();
       if(!o && d.memo){ var m=String(d.memo), i=m.indexOf(' /'); if(i>0) o=m.substring(0,i).trim(); else if(/\/$/.test(m)) o=m.slice(0,-1).trim(); }
       return o; }catch(e){ return ''; } })();
     var committedId = id; /* ★ transaction 커밋 시 실제 사용된 id로 갱신됨 */
@@ -19107,7 +19107,7 @@ document.getElementById('resetConfirmOv').addEventListener('click',function(e){i
   var manifest={name:"주차현황판",short_name:"주차현황판",start_url:_startUrl,display:"fullscreen",background_color:(document.documentElement.classList.contains("pb-premium")?"#FFFFFF":"#FEE500"),theme_color:(document.documentElement.classList.contains("pb-premium")?"#1E3A8A":"#FEE500"),orientation:"any",icons:[{src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='80' fill='%23FEE500'/%3E%3Ctext x='256' y='340' text-anchor='middle' font-size='300'%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E",sizes:"512x512",type:"image/svg+xml",purpose:"any maskable"}]};
   var blob=new Blob([JSON.stringify(manifest)],{type:"application/json"});
   var el=document.getElementById("pwaManifest");
-  if(el && !el.getAttribute('data-static')) el.href=URL.createObjectURL(blob); /* ★ 호스팅본: 실제 manifest 파일 사용 */
+  if(el) el.href=URL.createObjectURL(blob);
 })();
 
 /* ════════════════════════════════════════
@@ -26552,6 +26552,8 @@ window._drawQRCanvas = function(container, text, size){
     <div class="pm-title">🔧 상품화중 메모</div>
     <input id="productMemoCarInput" type="text" placeholder="차량번호 (예: 1234)" inputmode="numeric"
       style="width:100%;padding:9px 12px;border:2px solid #FDBA74;border-radius:10px;font-size:14px;font-family:inherit;box-sizing:border-box;margin-bottom:8px;background:#fff;color:#3A1D1D;">
+    <input id="productMemoOwnerInput" type="text" placeholder="차주이름 (예: 김준성)" list="productMemoOwnerList" autocomplete="off"
+      style="width:100%;padding:9px 12px;border:2px solid #FDBA74;border-radius:10px;font-size:14px;font-family:inherit;box-sizing:border-box;margin-bottom:8px;background:#fff;color:#3A1D1D;"><datalist id="productMemoOwnerList"></datalist>
     <textarea id="productMemoTextarea" placeholder="작업 내용, 정비 항목 등을 입력하세요..."></textarea>
     <div class="pm-btns">
       <button class="pm-delete" id="pmbDeleteBtn" title="배지 삭제">🗑️</button>
@@ -26656,6 +26658,7 @@ window._drawQRCanvas = function(container, text, size){
       resizeHandle.className = 'pmb-resize-handle';
 
       el.appendChild(topRow);
+      try{ var _ow=String(b.owner||'').trim(); if(_ow){ var _os=document.createElement('span'); _os.className='pmb-owner-sub'; _os.textContent='👤 '+(_ow.length>8?_ow.slice(0,8)+'…':_ow); _os.style.cssText='font-size:0.72em;font-weight:800;opacity:.95;line-height:1.2;white-space:nowrap;'; el.appendChild(_os); } }catch(_e){}
       if(memoSpan) el.appendChild(memoSpan);
       el.appendChild(delBtn);
       el.appendChild(resizeHandle);
@@ -26800,6 +26803,8 @@ window._drawQRCanvas = function(container, text, size){
     var carInp = document.getElementById('productMemoCarInput');
     if(ta) ta.value = b ? (b.text||'') : '';
     if(carInp) carInp.value = b ? (b.car||'') : '';
+    try{ var _oi=document.getElementById('productMemoOwnerInput'); if(_oi) _oi.value = b ? (b.owner||'') : '';   /*PMBOWNER_V1*/
+      var _dl=document.getElementById('productMemoOwnerList'); if(_dl && typeof getOwnerList==='function'){ var _seen={}; _dl.innerHTML=(getOwnerList()||[]).map(function(e){ var n=(typeof _ownerEntryName==='function')?_ownerEntryName(e):String(e||''); n=String(n||'').trim(); if(!n||_seen[n]) return ''; _seen[n]=1; return '<option value="'+n.replace(/[&<>"]/g,'')+'"></option>'; }).join(''); } }catch(_e){}
     var ov = document.getElementById('productMemoOv');
     if(ov) ov.classList.add('show');
     setTimeout(function(){ if(carInp) carInp.focus(); },150);
@@ -26816,7 +26821,7 @@ window._drawQRCanvas = function(container, text, size){
     var txt = ta ? ta.value : '';
     var carVal = carInp ? carInp.value.trim() : '';
     var b = _badges.find(function(x){return x.id===_activeId;});
-    if(b){ b.text = txt; b.car = carVal; }
+    if(b){ b.text = txt; b.car = carVal; try{ var _oi2=document.getElementById('productMemoOwnerInput'); b.owner = _oi2 ? String(_oi2.value||'').trim() : (b.owner||''); }catch(_e){} }
     pmbSaveLocal();
     pmbRender();
     pmbCloseModal();
@@ -26866,6 +26871,37 @@ window._drawQRCanvas = function(container, text, size){
       el.classList.toggle('blink', matched);
     });
   }
+  /* ★(2026-12-26) 상품화중 메모 배지 — 🔑키불출(검색) / 🔑키반납확인 버튼 */ /*PMBKEY_V1*/
+  try{ var _pmbRAB=pmbRefreshAllBlinks; pmbRefreshAllBlinks=function(){ _pmbRAB.apply(this, arguments); try{ pmbKeyBtns(); }catch(e){} }; }catch(e){}
+  function pmbKeyBtns(){
+    var si=document.getElementById('searchInput'); var kw=si?String(si.value||'').trim():'';
+    var ret=(window._pmbReturned||[]).map(String);
+    document.querySelectorAll('.pmb-badge').forEach(function(el){
+      var b=_badges.find(function(x){ return x.id===el.dataset.id; });
+      var old=el.querySelector('.pmb-keybtn'); var car=b?String(b.car||'').trim():''; var st='';
+      if(car){
+        var issued=!!(b.issuedEid && ret.indexOf(String(b.issuedEid))<0);
+        var disp=false;
+        try{ Object.keys(dispatchSet||{}).forEach(function(id){ var e=dispatchSet[id]; var c=typeof e==='object'?(e.car||''):(e||''); if(c && match4(c, car)) disp=true; }); }catch(e){}
+        if(issued||disp) st='return';
+        else if(kw && /\d{2,}/.test(kw)){ try{ if(match4(kw, car)) st='issue'; }catch(e){} }
+      }
+      if(!st){ if(old) old.remove(); return; }
+      if(old && old.dataset.st===st) return; if(old) old.remove();
+      var btn=document.createElement('button'); btn.type='button'; btn.className='pmb-keybtn'; btn.dataset.st=st;
+      btn.textContent= st==='return' ? '🔑키반납확인' : '🔑키불출';
+      btn.style.cssText='margin-top:3px;white-space:nowrap;border:2px solid '+(st==='return'?'#CA8A04':'#1D4ED8')+';background:'+(st==='return'?'#FACC15':'#2563EB')+';color:'+(st==='return'?'#422006':'#fff')+';border-radius:9px;padding:4px 9px;font-size:12px;font-weight:900;cursor:pointer;font-family:inherit;box-shadow:0 2px 6px rgba(0,0,0,.3);line-height:1.2;';
+      ['mousedown','touchstart','pointerdown'].forEach(function(ev){ btn.addEventListener(ev, function(e){ e.stopPropagation(); }, {passive:true}); });
+      (function(id, s){ btn.addEventListener('click', function(e){ e.stopPropagation(); e.preventDefault(); if(s==='return') window._pmbKeyReturn(id); else window._pmbKeyIssue(id); }); })(b.id, st);
+      el.appendChild(btn);
+    });
+  }
+  window._pmbApi={
+    get:function(id){ return _badges.find(function(x){ return x.id===id; })||null; },
+    setIssued:function(id, eid){ var b=_badges.find(function(x){ return x.id===id; }); if(!b) return; if(eid){ b.issuedEid=String(eid); b.issuedAt=Date.now(); } else { delete b.issuedEid; delete b.issuedAt; } pmbSaveLocal(); pmbRefreshAllBlinks(); },
+    clearByEids:function(arr){ var ch=false; arr=(arr||[]).map(String); _badges.forEach(function(b){ if(b.issuedEid && arr.indexOf(String(b.issuedEid))>=0){ delete b.issuedEid; delete b.issuedAt; ch=true; } }); if(ch){ try{ localStorage.setItem(LS_KEY, JSON.stringify(_badges)); }catch(e){} } pmbRefreshAllBlinks(); },
+    refresh:function(){ pmbRefreshAllBlinks(); }
+  };
 
   /* ── ➕ 버튼 드래그 ── */
   function pmbSaveAddBtnPos(x,y){
@@ -30076,60 +30112,6 @@ html.pb-mon #pbMonExit{display:block;}
 })();
 </script>
 
-<!-- ★PWA-NAME(2026-11-14) 앱 이름(바탕화면 설치용) — 기기별 설정 -->
-<script>
-(function(){
-  var LS='kd_pwa_name';
-  function nm(){ try{ return (localStorage.getItem(LS)||'').trim(); }catch(e){ return ''; } }
-  function link(){ return document.querySelector('link[rel="manifest"]'); }
-  function apply(){
-    try{ if(new URLSearchParams(location.search).get('monitor')==='1') return; }catch(e){}   /* 약도 모니터 화면은 자기 앱 정보 사용 */
-    var el=link(); if(!el) return;
-    if(!el.getAttribute('data-static')){ if(typeof window._kdPwaApply==='function') window._kdPwaApply(); return; }
-    var base=el.getAttribute('data-src'); if(!base){ base=el.getAttribute('href'); el.setAttribute('data-src',base); }
-    var n=nm();
-    if(!n){ el.setAttribute('href',base); return; }
-    try{
-      fetch(base,{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(m){
-        var abs=function(u){ return new URL(u||'./', location.href).href; };
-        m.name=n; m.short_name=n;
-        m.start_url=abs(m.start_url); m.scope=abs(m.scope); m.id=abs(m.id);
-        (m.icons||[]).forEach(function(i){ i.src=abs(i.src); });
-        var b=new Blob([JSON.stringify(m)],{type:'application/manifest+json'});
-        el.setAttribute('href', URL.createObjectURL(b));
-      }).catch(function(){});
-    }catch(e){}
-  }
-  function defName(cb){ var el=link(); if(!el){ cb(''); return; } if(!el.getAttribute('data-static')){ cb(window._kdPwaDefName||''); return; } try{ fetch(el.getAttribute('data-src')||el.getAttribute('href')).then(function(r){return r.json();}).then(function(m){ cb(m.name||''); }).catch(function(){ cb(''); }); }catch(e){ cb(''); } }
-  window._kdPwaNameSave=function(){
-    var i=document.getElementById('kdPwaNameIn'), v=(i&&i.value||'').trim().slice(0,20);
-    try{ if(v) localStorage.setItem(LS,v); else localStorage.removeItem(LS); }catch(e){}
-    apply();
-    var m=document.getElementById('kdPwaNameMsg'); if(m){ m.textContent=v?('✅ 저장됨 — 이제 설치하면 「'+v+'」 이름으로 설치됩니다'):'✅ 기본 이름으로 되돌렸습니다'; }
-  };
-  function ui(){
-    if(!link() || document.getElementById('kdPwaNameBox')) return;
-    if(!link().getAttribute('data-static') && typeof window._kdPwaApply!=='function') return;   /* 이 기능이 없는 앱(주차현황판 단독본 등)은 표시 안 함 */
-    var box=document.createElement('div'); box.id='kdPwaNameBox';
-    box.innerHTML='<div style="font-size:13px;font-weight:900;color:#1E293B;margin-bottom:6px;">📲 앱 이름 (바탕화면 설치용 · 이 기기만)</div>'
-      +'<div style="display:flex;gap:6px;"><input id="kdPwaNameIn" type="text" maxlength="20" autocomplete="off" style="flex:1;min-width:0;padding:9px 10px;border:1.5px solid #CBD5E1;border-radius:9px;font-size:14px;font-family:inherit;">'
-      +'<button type="button" onclick="_kdPwaNameSave()" style="flex:none;padding:9px 14px;border:none;border-radius:9px;background:#1E293B;color:#fff;font-size:13px;font-weight:900;font-family:inherit;cursor:pointer;">💾 저장</button></div>'
-      +'<div id="kdPwaNameMsg" style="font-size:11px;font-weight:700;color:#15803D;margin-top:5px;min-height:14px;"></div>'
-      +'<div style="font-size:11px;color:#64748B;line-height:1.5;">이름을 저장한 뒤 설치(⬇)하면 그 이름으로 바탕화면에 생깁니다. 이미 설치된 앱은 지우고 다시 설치해야 바뀝니다. 비우고 저장하면 기본 이름.</div>';
-    box.style.cssText='background:#fff;border:1.5px solid #CBD5E1;border-radius:12px;padding:10px 12px;margin:0 0 12px;text-align:left;';
-    var sp=document.querySelector('#settingsPage .settings-wrap')||document.getElementById('settingsPage');
-    var vb=document.getElementById('viewBaseMsg'), row=vb&&vb.closest?vb.closest('.s-row'):null;
-    if(sp){ sp.insertBefore(box, sp.firstChild); }
-    else if(row&&row.parentNode){ box.style.margin='6px 0'; row.parentNode.insertBefore(box,row.nextSibling); }
-    else return;
-    var inp=document.getElementById('kdPwaNameIn'); inp.value=nm();
-    defName(function(d){ if(d) inp.placeholder='기본: '+d; });
-  }
-  apply();
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', ui); else ui();
-})();
-</script>
-<!-- /PWA-NAME -->
 <!-- ★(2026-11-16) PC 설정 한 줄 배치 -->
 <style>
 @media (min-width:1100px){
@@ -32682,6 +32664,66 @@ function _kdPagePick(doc, verb, cb){
       });
     };
   });
+})();
+</script>
+<script>/*PMBKEY_G*/
+/* ★(2026-12-26) 상품화중 메모 배지 키불출·키반납확인 (주차칸 검색키불출과 같은 흐름) */
+(function(){
+  function code(){ return localStorage.getItem(LS_CODE) || (typeof _PB_DEFAULTS!=='undefined'&&_PB_DEFAULTS.code) || ''; }
+  /* 키불출앱이 반납 처리하면 배지의 키반납확인도 사라지게 */
+  try{ var _oARB=_applyReturnBadges; _applyReturnBadges=function(retArr){ try{ window._pmbReturned=(retArr||[]).map(String); if(window._pmbApi) window._pmbApi.clearByEids(retArr||[]); }catch(e){} return _oARB.apply(this, arguments); }; }catch(e){}
+  window._pmbKeyIssue=function(id){
+    var b=window._pmbApi&&window._pmbApi.get(id); if(!b||!b.car) return;
+    try{ var _si=document.getElementById('searchInput'); if(_si) _si.blur(); }catch(e){}
+    _pendingSearchIssueSlot='pmb:'+id;
+    var t=document.getElementById('searchIssueInfoTitle'); if(t) t.textContent='차량번호:'+b.car+' 키불출이력 (🔧 상품화중)';
+    ['searchIssueInfoName','searchIssueInfoPhone','searchIssueInfoPr'].forEach(function(k){ var e=document.getElementById(k); if(e) e.value=''; });
+    var ov=document.getElementById('searchIssueInfoOv'); if(ov) ov.style.display='flex';
+    setTimeout(function(){ var n=document.getElementById('searchIssueInfoName'); if(n) n.focus(); }, 50);
+  };
+  var _oSave=_saveSearchIssueInfo;
+  _saveSearchIssueInfo=function(ch){
+    var p=_pendingSearchIssueSlot;
+    if(!(typeof p==='string' && p.indexOf('pmb:')===0)) return _oSave.apply(this, arguments);
+    var id=p.slice(4); _pendingSearchIssueSlot=null;
+    var g=function(k){ var e=document.getElementById(k); return e?String(e.value||'').trim():''; };
+    var name=g('searchIssueInfoName'), phone=g('searchIssueInfoPhone'), pr=g('searchIssueInfoPr');
+    var ov=document.getElementById('searchIssueInfoOv'); if(ov) ov.style.display='none';
+    var b=window._pmbApi&&window._pmbApi.get(id); if(!b||!b.car) return;
+    var car=String(b.car).trim(), cd=code();
+    try{ _searchHistIds['pmb_'+id]=undefined; }catch(e){}
+    _pushSearchDispatchToHist('pmb_'+id, car, name, phone, pr);   /* 키불출앱 이력·약도 팝업으로 전달 */
+    var tries=0; (function wait(){ var eid=null; try{ eid=_searchHistIds['pmb_'+id]; }catch(e){} if(eid||++tries>20){ window._pmbApi.setIssued(id, eid||window._lastDispatchEid||Date.now()); return; } setTimeout(wait, 250); })();
+    try{ showDispatchPopup({car:car, name:name, phone:phone, pr:pr, timestamp:new Date().toLocaleString('ko-KR')}); }catch(e){}
+    /* 텔레그램 */
+    try{ var t=new Date(Date.now()+9*3600*1000).toISOString().slice(0,16).replace('T',' ');
+      _pbTgSend('🔑 키 불출 알림 (검색키불출)\n🚗 차량번호: '+car+' (상품화중)\n'+(String(b.owner||'').trim()?('🙋 차주: '+String(b.owner).trim()+'\n'):'')+'🏢 소속상사: '+pr+'\n👤 알선딜러명: '+name+'\n📲 전화번호: '+phone+'\n🕒 '+t, function(){}); }catch(e){}
+    /* ntfy */
+    try{ var lt=localStorage.getItem(LS_NTFY)||''; if(lt) _postSearchNtfy(lt, car+' (상품화중)', String(b.owner||'').trim(), name, phone, pr);
+      else if(fbDb && cd) fbDb.ref('kd_rooms/'+cd+'/kd_ntfy_topic').once('value').then(function(sn){ var tp=sn&&sn.val()?String(sn.val()):''; if(tp) _postSearchNtfy(tp, car+' (상품화중)', String(b.owner||'').trim(), name, phone, pr); }).catch(function(){}); }catch(e){}
+    /* 💛/💚 약도 전송 */
+    if(ch==='kakao'||ch==='naver'){ try{
+      var ph=String(phone||'').replace(/[^0-9]/g,'');
+      if(ph.length>=10 && ph.length<=11 && !(window._isFeeBlocked && window._isFeeBlocked()) && cd && typeof window._queueRouteDispatch==='function'){
+        setTimeout(function(){ window._queueRouteDispatch(cd, ph, car+' 상품화중입니다', String(b.owner||'').trim(), String(window._lastDispatchEid||('search_'+Date.now())), function(){}, ch); }, 600);
+      } else if(typeof showAlert==='function'){ showAlert('📲 약도를 보내지 못했습니다 (전화번호·서버·요금차단 확인)'); setTimeout(function(){ try{hideAlert();}catch(e){} }, 2500); }
+    }catch(e){} }
+    if(typeof showAlert==='function'){ showAlert('🔑 키불출 — '+car+' (상품화중)'); setTimeout(function(){ try{hideAlert();}catch(e){} }, 2000); }
+  };
+  window._pmbKeyReturn=function(id){
+    var b=window._pmbApi&&window._pmbApi.get(id); if(!b||!b.car) return;
+    var car=String(b.car).trim();
+    if(!confirm('🔑 '+car+' 키 반납을 확인할까요?')) return;
+    /* ① 키불출앱에서 불출한 건 → 주차칸 키반납확인과 같은 처리 */
+    try{ _confirmKeyReturn(null, {car:car}); }catch(e){}
+    /* ② 배지에서 검색키불출한 건 */
+    var eid=b.issuedEid;
+    if(eid && fbDb){ try{ var cd=code(); if(cd){ var ref=fbDb.ref('kd_rooms/'+cd);
+      ref.child('returned').transaction(function(cur){ var arr=Array.isArray(cur)?cur.map(String):[]; if(arr.indexOf(String(eid))<0) arr.push(String(eid)); if(arr.length>100) arr=arr.slice(arr.length-100); return arr; }, function(){});
+      ref.child('updatedAt').set(Date.now()); try{ _pbMarkReturnAt(cd, [String(eid)]); }catch(e){} } }catch(e){} }
+    window._pmbApi.setIssued(id, null);
+    if(typeof showAlert==='function'){ showAlert('✅ 키반납 확인 완료 — '+car); setTimeout(function(){ try{hideAlert();}catch(e){} }, 2000); }
+  };
 })();
 </script>
 </body>
