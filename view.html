@@ -1,6 +1,46 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>/*PMLINK_V1*//*PMLINK2_V1*/
+/* ★(2026-12-25) 상품화중 메모 배지 ↔ 키불출·QR약도 연동: 배지에 적힌 차량이면 「🔧 2580 차량은 상품화중입니다」 표시 */
+function _kdPmArr(v){ try{ return Array.isArray(v)?v.filter(Boolean):(v&&typeof v==='object'?Object.keys(v).map(function(k){return v[k];}).filter(Boolean):[]); }catch(e){ return []; } }
+function _kdPmMatch(list, car){
+  try{ var d=String(car||'').replace(/[^0-9]/g,''); if(!d) return null; var l4=d.slice(-4);
+    for(var i=0;i<list.length;i++){ var b=list[i]; var bd=String((b&&b.car)||'').replace(/[^0-9]/g,''); if(!bd) continue;
+      if(bd===d || (bd.length>=4 && l4.length===4 && bd.slice(-4)===l4)) return b; }
+  }catch(e){} return null;
+}
+function _kdPmEsc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function _kdPmMsg(b, car){ var c=String((b&&b.car)||car||'').trim(); var t='';   /*PMNOTEXT_V1*/ /* ★(2026-12-25) 작업내용은 표시하지 않음 */ return {car:c, text:t, line:'🔧 '+c+' 차량은 상품화중입니다'+(t?(' — '+t):'')}; }
+function _kdPmHtml(b, car, big){
+  if(!b) return ''; var m=_kdPmMsg(b,car);
+  return '<div class="kd-pm-line" style="display:inline-block;margin-top:4px;background:#F97316;color:#fff;border:2px solid #EA580C;border-radius:9px;padding:'+(big?'7px 14px':'3px 9px')+';font-size:'+(big?'clamp(14px,4vw,18px)':'12px')+';font-weight:900;line-height:1.35;max-width:96%;word-break:keep-all;">🔧 '+_kdPmEsc(m.car)+' 차량은 상품화중입니다'+(m.text?('<br><span style="font-weight:800;opacity:.95;">'+_kdPmEsc(m.text)+'</span>'):'')+'</div>';
+}
+
+function _kdPmView(fdb, get){
+  var tries=0, bound=null;
+  function show(b, car){
+    var el=document.getElementById('kdPmBanner');
+    if(!b){ if(el) el.style.display='none'; return; }
+    if(!el){ el=document.createElement('div'); el.id='kdPmBanner';
+      el.style.cssText='position:sticky;top:0;z-index:9000;text-align:center;padding:8px 10px;background:#FFEDD5;border-bottom:3px solid #F97316;';
+      document.body.insertBefore(el, document.body.firstChild); }
+    el.innerHTML=_kdPmHtml(b, car, true); el.style.display='block';
+  }
+  (function poll(){
+    try{ var g=get()||{}; var code=String(g.code||''), car=String(g.car||'');
+      if(code && car && fdb){
+        if(bound!==code+'|'+car){ bound=code+'|'+car;
+          fdb.ref('kd_rooms/'+code+'/pb_product_memo_badges').on('value', function(sn){ show(_kdPmMatch(_kdPmArr(sn.val()), car), car); }, function(){});
+        }
+        return;
+      }
+    }catch(e){}
+    if(++tries<60) setTimeout(poll, 1000);
+  })();
+}
+</script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>차량 위치 안내</title>
@@ -159,6 +199,26 @@
     animation:docTitleBlink 1.3s ease-in-out infinite;
   }
 </style>
+<style>/* ★(2026-12-05) 직원용 바로보기 — 중간 화면 가리기 */
+html.kd-sv body::before{content:'📍 주차위치 불러오는 중…';position:fixed;inset:0;z-index:99999;background:#000;color:#FDE68A;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;letter-spacing:-.3px;}
+</style>
+<script>/* ★(2026-12-05) 직원용 바로보기 — 중간 화면 가리기: 텔레그램·ntfy 「주차위치 공유하기」로 열면 약도가 크게 뜰 때까지 검은 화면으로 가림
+   (페이지가 그려지고 주차위치가 펼쳐지는 중간 과정이 보이지 않게). 약도를 닫으면 일반 화면이 보임 */
+(function(){
+  try{
+    if(!/[?&]sv=1(&|$)/.test(location.search)) return;
+    var H=document.documentElement; H.classList.add('kd-sv');
+    var t0=Date.now(), seen=false;
+    var iv=setInterval(function(){
+      try{
+        var z=document.getElementById('mapZoom'), on=!!(z && z.style.display && z.style.display!=='none');
+        if(on) seen=true;
+        if(document.getElementById('authLockOv') || (seen && !on) || (!seen && Date.now()-t0>20000)){ H.classList.remove('kd-sv'); clearInterval(iv); }
+      }catch(e){ H.classList.remove('kd-sv'); clearInterval(iv); }
+    },150);
+  }catch(e){}
+})();
+</script>
 </head>
 <body>
 <div class="wrap" id="wrap">
@@ -601,6 +661,18 @@ function sharePage(){
           if(!eid && r[2].eid) eid = String(r[2].eid);   /* ★ 차량번호로 찾은 불출건 ID 사용 */
         }
         var sKey = 'view_auth_' + (eid || ('car'+c4));
+        /* ★(2026-12-22) 텔레그램·ntfy로 보낸 QR 사진(&qt=) — 확인값이 맞으면 딜러 비밀번호 없이 딜러 화면 그대로 열림 (열람 기록은 그대로 남김) */
+        try{
+          var _qt=qs('qt');
+          if(_qt && need && ph4 && String(ph4).length===4 && c4){
+            var _kdQrTokV=function(code,c4,ph4){ var s='kdqr|'+code+'|'+c4+'|'+ph4, h=2166136261; for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36); };
+            if(_qt===_kdQrTokV(code, c4, String(ph4))){
+              _authUnlocked=true;
+              try{ sessionStorage.setItem(sKey,'1'); }catch(e){}
+              _hidePreVeil(); _logScan(carNo); return;
+            }
+          }
+        }catch(e){}
         /* ★(2026-12-05) 직원용 주차위치 바로보기(sv): 텔레그램·ntfy 「주차위치 공유하기」로 연 직원 → 확인값이 맞으면 잠금 없이 약도를 바로 크게 (딜러 열람 기록은 남기지 않음) */
         if(qs('sv')==='1'){
           var _svNeed = (need && ph4 && String(ph4).length===4);
@@ -1727,6 +1799,7 @@ window._docChoose = _docChoose;
   try{
     firebase.initializeApp({ databaseURL: db });
     fdb = firebase.database();
+    try{ if(typeof _kdPmView==='function') _kdPmView(fdb, function(){ return {code:code, car:car}; }); }catch(_pm){}   /*PMLINK_V1*/
   }catch(e){
     showStatus('⚠️ 연결 오류가 발생했습니다.<br>다시 스캔해 주세요.');
     return;
@@ -2207,7 +2280,7 @@ window._docChoose = _docChoose;
   }, 12000);
 })();
 </script><!-- ★ 버전 표시 (하단 좌측) — 캐시 옛 버전 실행 여부 확인용 -->
-<div style="position:fixed;left:6px;bottom:6px;z-index:99990;background:rgba(15,23,42,.55);color:#94A3B8;font-size:9px;font-weight:800;padding:2px 7px;border-radius:8px;pointer-events:none;font-family:inherit;">v2026-11-08 · OEM view v24 (만료 안내 표시)</div>
+<div style="position:fixed;left:6px;bottom:6px;z-index:99990;background:rgba(15,23,42,.55);color:#94A3B8;font-size:9px;font-weight:800;padding:2px 7px;border-radius:8px;pointer-events:none;font-family:inherit;">v2026-12-25 · OEM view v25 (상품화중 안내)</div>
 <style id="kdPressCss">
 /* ★ (2026-10-12) 탭 눌림 표시 + 탭 지연 제거
    · 누르는 순간 그 버튼(가장 안쪽의 누를 수 있는 요소 하나)만 살짝 어둡게, 작은 버튼은 살짝 작게

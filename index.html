@@ -1,6 +1,25 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>/*PMLINK_V1*/
+/* ★(2026-12-25) 상품화중 메모 배지 ↔ 키불출·QR약도 연동: 배지에 적힌 차량이면 「🔧 2580 차량은 상품화중입니다」 표시 */
+function _kdPmArr(v){ try{ return Array.isArray(v)?v.filter(Boolean):(v&&typeof v==='object'?Object.keys(v).map(function(k){return v[k];}).filter(Boolean):[]); }catch(e){ return []; } }
+function _kdPmMatch(list, car){
+  try{ var d=String(car||'').replace(/[^0-9]/g,''); if(!d) return null; var l4=d.slice(-4);
+    for(var i=0;i<list.length;i++){ var b=list[i]; var bd=String((b&&b.car)||'').replace(/[^0-9]/g,''); if(!bd) continue;
+      if(bd===d || (bd.length>=4 && l4.length===4 && bd.slice(-4)===l4)) return b; }
+  }catch(e){} return null;
+}
+function _kdPmEsc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function _kdPmMsg(b, car){ var c=String((b&&b.car)||car||'').trim(); var t='';   /*PMNOTEXT_V1*/ /* ★(2026-12-25) 작업내용은 표시하지 않음 */ return {car:c, text:t, line:'🔧 '+c+' 차량은 상품화중입니다'+(t?(' — '+t):'')}; }
+function _kdPmHtml(b, car, big){
+  if(!b) return ''; var m=_kdPmMsg(b,car);
+  return '<div class="kd-pm-line" style="display:inline-block;margin-top:4px;background:#F97316;color:#fff;border:2px solid #EA580C;border-radius:9px;padding:'+(big?'7px 14px':'3px 9px')+';font-size:'+(big?'clamp(14px,4vw,18px)':'12px')+';font-weight:900;line-height:1.35;max-width:96%;word-break:keep-all;">🔧 '+_kdPmEsc(m.car)+' 차량은 상품화중입니다'+(m.text?('<br><span style="font-weight:800;opacity:.95;">'+_kdPmEsc(m.text)+'</span>'):'')+'</div>';
+}
+
+function _pbPmList(){ try{ return _kdPmArr(JSON.parse(localStorage.getItem('pb_product_memo_badges_v1')||'[]')); }catch(e){ return []; } }
+</script>
+
 <script>/*TEAMADD_V1*/
 /* ★(2026-12-24) 제휴점 타다할부 명단에 「박윤철 010-4015-8935」 추가 — 예전 기본 명단을 그대로 쓰는 저장값도 자동으로 새 명단으로 보이게 */
 function _kdTeamUp(s){
@@ -2761,6 +2780,14 @@ html.pb-mon-early.pb-mon-wait::before{content:'';position:fixed;inset:0;z-index:
   }, 100);
 }catch(e){} })();
 </script>
+<style>/*STPROD_V1*/
+/* ★(2026-12-25) 상품화중 차량 칸: 칸 전체를 「상품화중」 배지 색(연주황 바탕 + 주황 테두리)으로 */
+html .slot.occupied.st-product, html.pb-premium .slot.occupied.st-product, html body .slot.occupied.st-product{
+  background:#FFEDD5 !important; border-color:#F97316 !important; border-width:2px !important;
+  box-shadow:0 3px 10px rgba(249,115,22,.25) !important;
+}
+html .slot.occupied.st-product .slot-status.product{ background:#F97316 !important; color:#fff !important; border-color:#EA580C !important; }
+</style>
 </head>
 <body>
 
@@ -12926,6 +12953,7 @@ function renderSlot(el,idx){
   if(d.disabled)           cls+=' disabled';
   else if(d.car)           cls+=' occupied';
   if(isBlink&&!d.disabled) cls+=' blink-dispatch';
+  if(!d.disabled && d.car && d.status==='product') cls+=' st-product';   /*STPROD_V1*/ /* ★(2026-12-25) 상품화중 차량 칸 = 상품화중 배지 색 */
   el.className=cls;
   /* ★ 열별 행 번호: 열 글씨(아래)쪽 = 1, 위로 2·3·4 */
   var _part = slotToPart(idx);
@@ -14211,6 +14239,7 @@ function showDispatchPopup(entryOrCar){
   }
 
   document.getElementById('dpCar').textContent=carNum;
+    try{ var _pmEl=document.getElementById('dpPmLine'); var _pmB=_kdPmMatch(_pbPmList(), carNum); if(!_pmEl){ _pmEl=document.createElement('div'); _pmEl.id='dpPmLine'; _pmEl.style.cssText='text-align:center;margin:4px 0;'; var _ds=document.getElementById('dpSlot'); if(_ds&&_ds.parentNode) _ds.parentNode.insertBefore(_pmEl, _ds.nextSibling); } _pmEl.innerHTML=_pmB?_kdPmHtml(_pmB, carNum, true):''; _pmEl.style.display=_pmB?'block':'none'; }catch(_e){}   /*PMLINK_V1*/
 
   if(matchIdx>=0&&matchData){
     /* ★ (2026-11-08) 키번호 + 열 이름(열 헤더 그대로) + 아래에서 몇 번째 칸인지 표시 */
@@ -29958,7 +29987,8 @@ html.pb-mon #pbMonExit{display:block;}
     var kn=''; try{ if(gi>=0){ kn=String(getSlots()[gi].num==null?'':getSlots()[gi].num).trim(); if(kn==='0') kn=''; } }catch(e){}
     var html=gi>=0?mapHtml(gi, car):'';
     _monBusy=true;
-    document.getElementById('pbMonHead').innerHTML='<span style="white-space:nowrap">🔑 '+esc(car)+' 키불출</span>'+(kn?' <span style="white-space:nowrap"> ·  키번호 '+esc(kn)+'</span>':'');   /* ★(2026-12-24) 세로화면 줄바꿈은 「· 키번호」 앞에서만 */
+    document.getElementById('pbMonHead').innerHTML='<span style="white-space:nowrap">🔑 '+esc(car)+' 키불출</span>'+(kn?' <span style="white-space:nowrap"> ·  키번호 '+esc(kn)+'</span>':'');
+    try{ var _pmB2=_kdPmMatch(_pbPmList(), car); if(_pmB2) document.getElementById('pbMonHead').insertAdjacentHTML('beforeend', '<div style="margin-top:4px;">'+_kdPmHtml(_pmB2, car, true)+'</div>'); }catch(_e){}   /*PMLINK_V1*/   /* ★(2026-12-24) 세로화면 줄바꿈은 「· 키번호」 앞에서만 */
     box.innerHTML=html||(window._pbMonNoSlotHtml?window._pbMonNoSlotHtml(car):''); box.style.display=(html||window._pbMonNoSlotHtml)?'':'none'; if(!html) document.getElementById('pbMonQr').innerHTML=''; /* ★(2026-12-11) 모니터·공유화면: 현황판에 없는 차량 안내: 빈 화면 대신 안내 카드 · 저장 버튼 숨김 · 공유화면은 등록되면 자동 표시 */ try{ var _sv=document.getElementById('pbMonSave'); if(_sv) _sv.style.display=html?'':'none'; }catch(e){} try{ clearInterval(window._pbNoSlotT); if(!html && document.documentElement.classList.contains('pb-mon-car')){ window._pbNoSlotT=setInterval(function(){ try{ if(findIdx(car)>=0){ clearInterval(window._pbNoSlotT); monShow(entry); } }catch(e){} }, 4000); } }catch(e){}
     document.getElementById('pbMonIdle').style.display='none';
     document.getElementById('pbMonShow').style.display='flex';
