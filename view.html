@@ -44,6 +44,17 @@ function _kdPmView(fdb, get){
       el.style.cssText='position:sticky;top:0;z-index:9000;text-align:center;padding:8px 10px;background:#FFEDD5;border-bottom:3px solid #F97316;';
       document.body.insertBefore(el, document.body.firstChild); }
     el.innerHTML=_kdPmHtml(b, car, true); el.style.display='block';
+    /* ★(2026-12-27) 상품화중 메모배지에 저장된 차주 → 「👤 담당차주」 줄 (주차칸에 차주가 없을 때만) */ /*PMVOWNER_V1*/
+    try{ var _on=String(b.owner||'').trim(); var _g=get()||{};
+      if(_on && (!window._kdPmOwner || window._kdPmOwner.n!==_on)){
+        window._kdPmOwner={n:_on, p:''}; if(window._kdRenderHeader) window._kdRenderHeader();
+        if(fdb && _g.code) fdb.ref('kd_rooms/'+_g.code+'/pb_settings/ownerList').once('value', function(sn){ try{
+          var v=sn.val(); var arr=Array.isArray(v)?v:(v&&typeof v==='object'?Object.keys(v).map(function(k){return v[k];}):[]);
+          arr.forEach(function(e){ if(e && typeof e==='object' && String(e.n||'').trim()===_on && String(e.p||'').replace(/[^0-9]/g,'')) window._kdPmOwner.p=String(e.p).replace(/[^0-9]/g,''); });
+          if(window._kdPmOwner.p && window._kdRenderHeader) window._kdRenderHeader();
+        }catch(e){} }, function(){});
+      } else if(!_on && window._kdPmOwner){ window._kdPmOwner=null; if(window._kdRenderHeader) window._kdRenderHeader(); }
+    }catch(e){}
     _kdPmFixText(car);
   }
   (function poll(){
@@ -1673,6 +1684,7 @@ window._docChoose = _docChoose;
       else     { if(h.nextElementSibling!==db)   db.parentNode.insertBefore(h, db); }
     }catch(e){}
   }
+  window._kdRenderHeader=function(){ try{ renderHeader(); }catch(e){} };   /*PMVOWNER_V1*/
   function renderHeader(){
     var h = document.getElementById('carHeader');
     h.classList.remove('gone');
@@ -1689,6 +1701,8 @@ window._docChoose = _docChoose;
       h.style.display = 'block';
       _placeCarHeader(!loc || /문의\s*(해\s*)?주세요/.test(String(loc)));
     }
+    if(window._kdPmAp && oName===window._kdPmAp.n && oPhone===window._kdPmAp.p){ oName=''; oPhone=''; } window._kdPmAp=null;   /*PMVOWNER_V2: 앞서 배지로 채운 값은 되돌린 뒤 다시 판단*/
+    if(!oName && !oPhone && window._kdPmOwner && window._kdPmOwner.n){ oName=window._kdPmOwner.n; oPhone=window._kdPmOwner.p||''; window._kdPmAp={n:oName, p:oPhone}; }   /*PMVOWNER_V1: 상품화중 배지 차주*/
     if(oName || oPhone){
       var fmtP = oPhone;
       if(oPhone.length===11) fmtP = oPhone.replace(/(\d{3})(\d{4})(\d{4})/,'$1-$2-$3');
@@ -1710,6 +1724,7 @@ window._docChoose = _docChoose;
   }
   /* ★ 차량이 더 이상 존재하지 않을 때(출고 등) — 위치/담당차주/메모/경로/약도 숨기고 안내만 표시 */
   function showCarGone(){
+    if(window._kdPmOwner && window._kdPmOwner.n){ try{ renderHeader(); return; }catch(_e){} }   /*PMVOWNER_V3: 상품화중 배지 차량(차주 있음)은 「출고」 안내 대신 차량번호·담당차주 표시*/
     var h = document.getElementById('carHeader');
     h.classList.add('gone');
     h.innerHTML = '🚫 차량이 출고되었거나 주차 위치 정보가 없습니다.<br>사무실로 문의 주세요.';
@@ -2301,7 +2316,7 @@ window._docChoose = _docChoose;
   }, 12000);
 })();
 </script><!-- ★ 버전 표시 (하단 좌측) — 캐시 옛 버전 실행 여부 확인용 -->
-<div style="position:fixed;left:6px;bottom:6px;z-index:99990;background:rgba(15,23,42,.55);color:#94A3B8;font-size:9px;font-weight:800;padding:2px 7px;border-radius:8px;pointer-events:none;font-family:inherit;">v2026-12-25 · OEM view v25 (상품화중 안내)</div>
+<div style="position:fixed;left:6px;bottom:6px;z-index:99990;background:rgba(15,23,42,.55);color:#94A3B8;font-size:9px;font-weight:800;padding:2px 7px;border-radius:8px;pointer-events:none;font-family:inherit;">v2026-12-27 · OEM view v26 (상품화중 차주)</div>
 <style id="kdPressCss">
 /* ★ (2026-10-12) 탭 눌림 표시 + 탭 지연 제거
    · 누르는 순간 그 버튼(가장 안쪽의 누를 수 있는 요소 하나)만 살짝 어둡게, 작은 버튼은 살짝 작게

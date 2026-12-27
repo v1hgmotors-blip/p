@@ -26145,7 +26145,7 @@ window._drawQRCanvas = function(container, text, size){
      서버(onKeyDispatch)가 차량번호로 위치를 계산해 카카오 알림톡을 우선 발송하고,
      카톡 미수신자는 문자로 자동 대체함. (키불출앱 on/off 토글과 무관하게 동작)
      onStatus: 'sent'|'failed'|'timeout' 콜백, via: 'alimtalk'|기타 */
-  function _queueRouteDispatch(code, phone, car, name, eid, onStatus, ch){
+  function _queueRouteDispatch(code, phone, car, name, eid, onStatus, ch, owner){   /*PMOWNER2_V1*/
     var notify = function(s, via){ try{ if(typeof onStatus==='function') onStatus(s, via); }catch(e){} };
     if(window.kdMsgEnabled && !window.kdMsgEnabled()){   /* ★(2026-11-11) 메시지 발송 사용 안 함 */
       if(typeof showAlert==='function') showAlert('📵 메시지 발송 사용이 꺼져 있어 보내지 않았습니다 (설정 → 📨 메시지발송)');
@@ -26163,6 +26163,7 @@ window._drawQRCanvas = function(container, text, size){
         car:    String(car||''),
         phone:  phone,
         name:   String(name||''),
+        owner:  owner ? String(owner).trim() : null,
         ch:     (ch==='naver'||ch==='kakao') ? ch : null,   /* ★ (2026-10-27) 고른 채널 (없으면 설정의 알림 채널) */
         status: 'pending',
         t:      Date.now()
@@ -26552,8 +26553,8 @@ window._drawQRCanvas = function(container, text, size){
     <div class="pm-title">🔧 상품화중 메모</div>
     <input id="productMemoCarInput" type="text" placeholder="차량번호 (예: 1234)" inputmode="numeric"
       style="width:100%;padding:9px 12px;border:2px solid #FDBA74;border-radius:10px;font-size:14px;font-family:inherit;box-sizing:border-box;margin-bottom:8px;background:#fff;color:#3A1D1D;">
-    <input id="productMemoOwnerInput" type="text" placeholder="차주이름 (예: 김준성)" list="productMemoOwnerList" autocomplete="off"
-      style="width:100%;padding:9px 12px;border:2px solid #FDBA74;border-radius:10px;font-size:14px;font-family:inherit;box-sizing:border-box;margin-bottom:8px;background:#fff;color:#3A1D1D;"><datalist id="productMemoOwnerList"></datalist>
+    <input id="productMemoOwnerInput" type="text" placeholder="차주이름 (예: 김준성)" autocomplete="off" oninput="try{window._pmbOwnerChips&&window._pmbOwnerChips()}catch(e){}"
+      style="width:100%;padding:9px 12px;border:2px solid #FDBA74;border-radius:10px;font-size:14px;font-family:inherit;box-sizing:border-box;margin-bottom:8px;background:#fff;color:#3A1D1D;"><datalist id="productMemoOwnerList"></datalist><div id="productMemoOwnerChips" style="display:flex;flex-wrap:wrap;gap:5px;max-height:96px;overflow-y:auto;margin:-2px 0 8px;"></div>
     <textarea id="productMemoTextarea" placeholder="작업 내용, 정비 항목 등을 입력하세요..."></textarea>
     <div class="pm-btns">
       <button class="pm-delete" id="pmbDeleteBtn" title="배지 삭제">🗑️</button>
@@ -26804,7 +26805,7 @@ window._drawQRCanvas = function(container, text, size){
     if(ta) ta.value = b ? (b.text||'') : '';
     if(carInp) carInp.value = b ? (b.car||'') : '';
     try{ var _oi=document.getElementById('productMemoOwnerInput'); if(_oi) _oi.value = b ? (b.owner||'') : '';   /*PMBOWNER_V1*/
-      var _dl=document.getElementById('productMemoOwnerList'); if(_dl && typeof getOwnerList==='function'){ var _seen={}; _dl.innerHTML=(getOwnerList()||[]).map(function(e){ var n=(typeof _ownerEntryName==='function')?_ownerEntryName(e):String(e||''); n=String(n||'').trim(); if(!n||_seen[n]) return ''; _seen[n]=1; return '<option value="'+n.replace(/[&<>"]/g,'')+'"></option>'; }).join(''); } }catch(_e){}
+      var _dl=document.getElementById('productMemoOwnerList'); if(_dl && typeof getOwnerList==='function'){ var _seen={}; _dl.innerHTML=(getOwnerList()||[]).map(function(e){ var n=(typeof _ownerEntryName==='function')?_ownerEntryName(e):String(e||''); n=String(n||'').trim(); if(!n||_seen[n]) return ''; _seen[n]=1; return '<option value="'+n.replace(/[&<>"]/g,'')+'"></option>'; }).join(''); } }catch(_e){} try{ window._pmbOwnerChips&&window._pmbOwnerChips(); }catch(_e){} /*PMBOWNERCHIP_V1*/
     var ov = document.getElementById('productMemoOv');
     if(ov) ov.classList.add('show');
     setTimeout(function(){ if(carInp) carInp.focus(); },150);
@@ -32759,7 +32760,7 @@ function _kdPagePick(doc, verb, cb){
     if(ch==='kakao'||ch==='naver'){ try{
       var ph=String(phone||'').replace(/[^0-9]/g,'');
       if(ph.length>=10 && ph.length<=11 && !(window._isFeeBlocked && window._isFeeBlocked()) && cd && typeof window._queueRouteDispatch==='function'){
-        setTimeout(function(){ window._queueRouteDispatch(cd, ph, car+' 상품화중입니다', String(b.owner||'').trim(), String(window._lastDispatchEid||('search_'+Date.now())), function(){}, ch); }, 600);
+        setTimeout(function(){ window._queueRouteDispatch(cd, ph, car+' 상품화중입니다', name, String(window._lastDispatchEid||('search_'+Date.now())), function(){}, ch, String(b.owner||'').trim()); }, 600);
       } else if(typeof showAlert==='function'){ showAlert('📲 약도를 보내지 못했습니다 (전화번호·서버·요금차단 확인)'); setTimeout(function(){ try{hideAlert();}catch(e){} }, 2500); }
     }catch(e){} }
     if(typeof showAlert==='function'){ showAlert('🔑 키불출 — '+car+' (상품화중)'); setTimeout(function(){ try{hideAlert();}catch(e){} }, 2000); }
@@ -32779,6 +32780,24 @@ function _kdPagePick(doc, verb, cb){
     if(typeof showAlert==='function'){ showAlert('✅ 키반납 확인 완료 — '+car); setTimeout(function(){ try{hideAlert();}catch(e){} }, 2000); }
   };
 })();
+</script>
+<script>/*PMBOWNERCHIP_G*/
+/* ★(2026-12-27) 상품화중 메모 — 저장된 차주이름 목록을 칩으로 모두 표시, 누르면 입력 */
+window._pmbOwnerChips=function(){
+  var box=document.getElementById('productMemoOwnerChips'), inp=document.getElementById('productMemoOwnerInput'); if(!box||!inp) return;
+  var list=[]; try{ list=(typeof getOwnerList==='function'?getOwnerList():[])||[]; }catch(e){}
+  var seen={}, names=[];
+  list.forEach(function(e){ var n=(typeof _ownerEntryName==='function')?_ownerEntryName(e):String(e||''); n=String(n||'').trim(); if(n&&!seen[n]){ seen[n]=1; names.push(n); } });
+  try{ if(typeof _ownerNameCmp==='function') names.sort(_ownerNameCmp); }catch(e){}
+  var cur=String(inp.value||'').trim();
+  box.innerHTML=''; box.style.display=names.length?'flex':'none';
+  names.forEach(function(n){
+    var on=(n===cur), c=document.createElement('button'); c.type='button'; c.textContent=(on?'✓ ':'')+n;
+    c.style.cssText='border:1.5px solid '+(on?'#EA580C':'#FDBA74')+';background:'+(on?'#F97316':'#FFF7ED')+';color:'+(on?'#fff':'#7C2D12')+';border-radius:14px;padding:4px 10px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;';
+    c.addEventListener('click', function(ev){ ev.preventDefault(); inp.value=(String(inp.value||'').trim()===n)?'':n; window._pmbOwnerChips(); });
+    box.appendChild(c);
+  });
+};
 </script>
 </body>
 </html>
