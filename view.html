@@ -47,8 +47,8 @@ function _kdPmView(fdb, get){
     el.innerHTML=_kdPmHtml(b, car, true); el.style.display='block';
     /* ★(2026-12-27) 상품화중 메모배지에 저장된 차주 → 「👤 담당차주」 줄 (주차칸에 차주가 없을 때만) */ /*PMVOWNER_V1*/
     try{ var _on=String(b.owner||'').trim(); var _g=get()||{};
-      if(_on && (!window._kdPmOwner || window._kdPmOwner.n!==_on)){
-        window._kdPmOwner={n:_on, p:''}; if(window._kdRenderHeader) window._kdRenderHeader();
+      if(_on && (!window._kdPmOwner || window._kdPmOwner.n!==_on || (String(b.ownerPhone||'').replace(/[^0-9]/g,'') && window._kdPmOwner.p!==String(b.ownerPhone||'').replace(/[^0-9]/g,'')))){
+        window._kdPmOwner={n:_on, p:String(b.ownerPhone||'').replace(/[^0-9]/g,'')};   /*PMBOWNERCHIP_V2*/ if(window._kdRenderHeader) window._kdRenderHeader();
         if(fdb && _g.code) fdb.ref('kd_rooms/'+_g.code+'/pb_settings/ownerList').once('value', function(sn){ try{
           var v=sn.val(); var arr=Array.isArray(v)?v:(v&&typeof v==='object'?Object.keys(v).map(function(k){return v[k];}):[]);
           arr.forEach(function(e){ if(e && typeof e==='object' && String(e.n||'').trim()===_on && String(e.p||'').replace(/[^0-9]/g,'')) window._kdPmOwner.p=String(e.p).replace(/[^0-9]/g,''); });

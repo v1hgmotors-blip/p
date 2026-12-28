@@ -26824,7 +26824,7 @@ window._drawQRCanvas = function(container, text, size){
     var txt = ta ? ta.value : '';
     var carVal = carInp ? carInp.value.trim() : '';
     var b = _badges.find(function(x){return x.id===_activeId;});
-    if(b){ b.text = txt; b.car = carVal; try{ var _oi2=document.getElementById('productMemoOwnerInput'); b.owner = _oi2 ? String(_oi2.value||'').trim() : (b.owner||''); }catch(_e){} }
+    if(b){ b.text = txt; b.car = carVal; try{ var _oi2=document.getElementById('productMemoOwnerInput'); b.owner = _oi2 ? String(_oi2.value||'').trim() : (b.owner||''); }catch(_e){} try{ b.ownerPhone = (window._pmbOwnerPhone ? window._pmbOwnerPhone(b.owner) : '') || ''; }catch(_e){}   /*PMBOWNERCHIP_V2: 차주 전화(약도 전화걸기용)*/ }
     pmbSaveLocal();
     pmbRender();
     pmbCloseModal();
@@ -26979,16 +26979,18 @@ window._drawQRCanvas = function(container, text, size){
       fbDb.ref('kd_rooms/'+code+'/pb_product_memo_badges').on('value', function(snap){
         if(Date.now() < _pmbSuppressUntil) return; /* 방금 내가 보낸 변경 → 무시 */
         var arr = snap.val();
+        if(arr && !Array.isArray(arr) && typeof arr==='object'){ arr = Object.keys(arr).sort(function(a,b){ return (+a)-(+b); }).map(function(k){ return arr[k]; }); }   /*PMBSYNC_V1*/
         if(!Array.isArray(arr)) return;
-        /* ★ 위치/크기 포함 전체 배지 배열을 그대로 적용 — 슬롯과 동일한 방식 */
-        _badges = arr.map(function(b){
-          return {
-            id: b.id, text: b.text||'', car: b.car||'',
-            x: typeof b.x==='number'?b.x:10,
-            y: typeof b.y==='number'?b.y:70,
-            w: typeof b.w==='number'?b.w:130,
-            fontSize: typeof b.fontSize==='number'?b.fontSize:10
-          };
+        /* ★ 위치/크기 포함 전체 배지 배열을 그대로 적용 — 슬롯과 동일한 방식
+           ★(2026-12-28) 차주(owner)·키불출(issuedEid/issuedAt) 등 다른 항목도 버리지 않고 그대로 유지 */
+        _badges = arr.filter(function(b){ return b && typeof b==='object'; }).map(function(b){
+          var o = {}; for(var k in b){ if(Object.prototype.hasOwnProperty.call(b,k)) o[k]=b[k]; }
+          o.id = b.id; o.text = b.text||''; o.car = b.car||'';
+          o.x = typeof b.x==='number'?b.x:10;
+          o.y = typeof b.y==='number'?b.y:70;
+          o.w = typeof b.w==='number'?b.w:130;
+          o.fontSize = typeof b.fontSize==='number'?b.fontSize:10;
+          return o;
         });
         if(!_badges.length){
           _badges = [{ id:pmbGenId(), text:'', car:'', x:10, y:70, w:130, fontSize:10 }];
@@ -32783,21 +32785,34 @@ function _kdPagePick(doc, verb, cb){
   };
 })();
 </script>
-<script>/*PMBOWNERCHIP_G*/
-/* ★(2026-12-27) 상품화중 메모 — 저장된 차주이름 목록을 칩으로 모두 표시, 누르면 입력 */
+<script>/*PMBOWNERCHIP_G*/ /*PMBOWNERCHIP_V2*/
+/* ★(2026-12-28) 상품화중 메모 — 주차칸 「👥 등록된 차주」와 같은 목록(기본 차주 + 저장된 차주)을 칩으로 표시, 누르면 입력 */
+window._pmbOwnerGroups=function(){
+  var g1=[], g2=[], seen={};
+  function add(arr, e){ var n=(typeof _ownerEntryName==='function')?_ownerEntryName(e):String(e||''); n=String(n||'').trim(); if(!n||seen[n]) return; seen[n]=1;
+    var p=(typeof _ownerEntryPhone==='function')?_ownerEntryPhone(e):''; arr.push({n:n, p:p}); }
+  try{ (typeof DEFAULT_OWNER_LIST!=='undefined' && DEFAULT_OWNER_LIST || []).forEach(function(e){ add(g1,e); }); }catch(e){}
+  try{ ((typeof getOwnerList==='function'?getOwnerList():[])||[]).forEach(function(e){ add(g2,e); }); }catch(e){}
+  try{ if(typeof _ownerNameCmp==='function') g2.sort(function(a,b){ return _ownerNameCmp(a.n,b.n); }); }catch(e){}
+  return [g1,g2];
+};
+window._pmbOwnerPhone=function(name){ name=String(name||'').trim(); if(!name) return ''; var gs=window._pmbOwnerGroups(); for(var i=0;i<gs.length;i++) for(var j=0;j<gs[i].length;j++) if(gs[i][j].n===name) return gs[i][j].p||''; return ''; };
 window._pmbOwnerChips=function(){
   var box=document.getElementById('productMemoOwnerChips'), inp=document.getElementById('productMemoOwnerInput'); if(!box||!inp) return;
-  var list=[]; try{ list=(typeof getOwnerList==='function'?getOwnerList():[])||[]; }catch(e){}
-  var seen={}, names=[];
-  list.forEach(function(e){ var n=(typeof _ownerEntryName==='function')?_ownerEntryName(e):String(e||''); n=String(n||'').trim(); if(n&&!seen[n]){ seen[n]=1; names.push(n); } });
-  try{ if(typeof _ownerNameCmp==='function') names.sort(_ownerNameCmp); }catch(e){}
-  var cur=String(inp.value||'').trim();
-  box.innerHTML=''; box.style.display=names.length?'flex':'none';
-  names.forEach(function(n){
-    var on=(n===cur), c=document.createElement('button'); c.type='button'; c.textContent=(on?'✓ ':'')+n;
-    c.style.cssText='border:1.5px solid '+(on?'#EA580C':'#FDBA74')+';background:'+(on?'#F97316':'#FFF7ED')+';color:'+(on?'#fff':'#7C2D12')+';border-radius:14px;padding:4px 10px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;';
-    c.addEventListener('click', function(ev){ ev.preventDefault(); inp.value=(String(inp.value||'').trim()===n)?'':n; window._pmbOwnerChips(); });
-    box.appendChild(c);
+  var gs=window._pmbOwnerGroups(), cur=String(inp.value||'').trim();
+  box.innerHTML=''; box.style.maxHeight='260px'; box.style.flexShrink='0';
+  var total=gs[0].length+gs[1].length; box.style.display=total?'flex':'none';
+  gs.forEach(function(g, gi){
+    if(!g.length) return;
+    if(gi===1 && gs[0].length){ var hr=document.createElement('div'); hr.style.cssText='flex-basis:100%;height:0;border-top:1px dashed #FDBA74;margin:2px 0;'; box.appendChild(hr); }
+    g.forEach(function(o){
+      var on=(o.n===cur), c=document.createElement('button'); c.type='button';
+      c.textContent=(on?'✓ ':'')+o.n+(o.p?' 📞':'');
+      c.title=o.p?o.p:'';
+      c.style.cssText='border:1.5px solid '+(on?'#EA580C':'#FDBA74')+';background:'+(on?'#F97316':'#FFF7ED')+';color:'+(on?'#fff':'#7C2D12')+';border-radius:14px;padding:4px 10px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;';
+      c.addEventListener('click', function(ev){ ev.preventDefault(); inp.value=(String(inp.value||'').trim()===o.n)?'':o.n; window._pmbOwnerChips(); });
+      box.appendChild(c);
+    });
   });
 };
 </script>
