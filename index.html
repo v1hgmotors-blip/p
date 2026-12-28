@@ -31620,6 +31620,12 @@ html .slot .slot-empty, html.pb-premium .slot .slot-empty{ opacity:.6 !important
 #pbMonClock .pb7s{height:62%;}
 #pbMonClock .pb7dot{height:100%;margin-left:-2px;}
 </style>
+<style>/*MONCLOCKTALL_V1: ★(2026-12-28) 세로 모니터 — 시계 숫자를 세로로 1.7배 길게(폭은 그대로) → 멀리서도 잘 보이게 */
+html.pb-mon #kdAppVer{right:auto !important;left:8px;}   /* 모니터 화면: 「모니터 종료」 버튼과 안 겹치게 왼쪽 아래 */
+@media (orientation:portrait){
+  #pbMonIdle .k#pbMonClock{transform:scaleY(1.7);transform-origin:50% 0;margin-bottom:calc(clamp(64px,min(17vw,30vh),300px) * .7);}
+}
+</style>
 <style>/* ★(2026-12-21) 판매완료 기록 보관·검색 */
 #pbSoldBtn{flex:0 0 auto;border:1.5px solid #F59E0B;background:#FFFBEB;color:#92400E;font-weight:800;font-size:12px;border-radius:999px;padding:5px 10px;cursor:pointer;white-space:nowrap;font-family:inherit;margin-left:4px;}
 @media (max-width:640px){ #pbSoldBtn{font-size:0;padding:4px 7px;} #pbSoldBtn::before{content:'💰';font-size:14px;} }
@@ -32762,9 +32768,9 @@ window._pmbOwnerChips=function(){
   });
 };
 </script>
-<div id="kdAppVer" style="position:fixed;right:8px;bottom:6px;z-index:99989;color:#94A3B8;font-size:10px;font-weight:600;letter-spacing:.2px;pointer-events:none;opacity:.3;font-family:inherit;">앱 버전 2026-12-28b</div>
+<div id="kdAppVer" style="position:fixed;right:8px;bottom:6px;z-index:99989;color:#94A3B8;font-size:10px;font-weight:600;letter-spacing:.2px;pointer-events:none;opacity:.3;font-family:inherit;">앱 버전 2026-12-28c</div>
 <script>/*APPVER_V1*/ /* ★(2026-12-28) 앱 버전 표시 — 수정할 때마다 아래 날짜+글자를 올림 (새 파일이 올라갔는지 확인용) */
-window.KD_APP_VERSION='2026-12-28b';   /*APPVER_STR*/
+window.KD_APP_VERSION='2026-12-28c';   /*APPVER_STR*/
 /*APPVER_V2: 최대한 투명하게 + 아래 메뉴바(키불출앱)와 겹치지 않게 메뉴바 바로 위에 표시*/
 (function(){ function pos(){ try{ var v=document.getElementById('kdAppVer'), n=document.getElementById('bottomNav')||document.querySelector('.bottom-nav'); if(!v) return;
   var h=0; if(n){ var r=n.getBoundingClientRect(); if(r.height>0 && getComputedStyle(n).display!=='none' && r.top<window.innerHeight) h=Math.max(0, window.innerHeight-r.top); }
