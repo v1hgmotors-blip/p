@@ -4,10 +4,11 @@
 <script>/*PMLINK_V1*/
 /* ★(2026-12-25) 상품화중 메모 배지 ↔ 키불출·QR약도 연동: 배지에 적힌 차량이면 「🔧 2580 차량은 상품화중입니다」 표시 */
 function _kdPmArr(v){ try{ return Array.isArray(v)?v.filter(Boolean):(v&&typeof v==='object'?Object.keys(v).map(function(k){return v[k];}).filter(Boolean):[]); }catch(e){ return []; } }
-function _kdPmMatch(list, car){
-  try{ var d=String(car||'').replace(/[^0-9]/g,''); if(!d) return null; var l4=d.slice(-4);
-    for(var i=0;i<list.length;i++){ var b=list[i]; var bd=String((b&&b.car)||'').replace(/[^0-9]/g,''); if(!bd) continue;
-      if(bd===d || (bd.length>=4 && l4.length===4 && bd.slice(-4)===l4)) return b; }
+function _kdPmMatch(list, car){   /*PMMATCH_V2: 주차칸 차량번호 인식과 같은 규칙 — ①완전일치(공백·대소문자 무시) ②뒤 4자리 숫자 정확일치 */
+  try{ list=list||[]; var n=String(car||'').replace(/\s/g,'').toLowerCase(); if(!n) return null;
+    for(var i=0;i<list.length;i++){ var b=list[i]; if(b && b.car && String(b.car).replace(/\s/g,'').toLowerCase()===n) return b; }
+    var d=n.replace(/[^0-9]/g,'');
+    if(d.length>=4){ var l4=d.slice(-4); for(var j=0;j<list.length;j++){ var b2=list[j]; var bd=String((b2&&b2.car)||'').replace(/[^0-9]/g,''); if(bd.length>=4 && bd.slice(-4)===l4) return b2; } }
   }catch(e){} return null;
 }
 function _kdPmEsc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -14266,8 +14267,9 @@ function showDispatchPopup(entryOrCar){
       memoEl.style.display='none';
     }
   } else {
-    document.getElementById('dpBadge').textContent='미등록 차량';
-    document.getElementById('dpSlot').textContent='📍 현황판에 등록된 칸 없음';
+    var _pmD=null; try{ _pmD=(typeof _kdPmMatch==='function' && typeof _pbPmList==='function')?_kdPmMatch(_pbPmList(), carNum):null; }catch(_e){}   /*PMNOCONFIRM_V1: 상품화중 메모배지 차량은 「미등록」이 아님*/
+    document.getElementById('dpBadge').textContent=_pmD?'상품화중 차량':'미등록 차량';
+    document.getElementById('dpSlot').textContent=_pmD?'📍 상품화중 메모 배지 차량':'📍 현황판에 등록된 칸 없음';
     document.getElementById('dpStatus').innerHTML='';
     document.getElementById('dpMemo').style.display='none';
   }
