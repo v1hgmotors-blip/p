@@ -200,6 +200,7 @@ function _kdPmView(fdb, get){
     line-height:1.15;white-space:normal;word-break:break-all;
     padding:1px;vertical-align:middle;
   }
+  .amHid{ border:1.5px dashed rgba(148,163,184,.55) !important; background:transparent !important; border-radius:8px; }  /* VCOLROWS_V1 숨긴 칸 */
   .amEmpty{ font-size:12px; opacity:.45; }  /* ★ 차량번호 없는 칸의 🅿️ */
   /* ★ "사용안함" 칸 — 현황판과 동일하게 회색 + ✕ 표시 */
   .amDisabled{
@@ -1933,6 +1934,8 @@ window._docChoose = _docChoose;
           _cgaps[_cg]=(_gn&&_gn.mm>0)?_gn:null;
         }
         _autoMapData.colGaps=_cgaps;
+        /* VCOLROWS_V1: ★(2026-12-29) 주차현황판 「이 열 칸 수」 — 줄인 열은 위쪽 숨긴 칸을 빈 공간으로 표시 */
+        try{ var _crw={}; for(var _cr=1;_cr<=pC[pi];_cr++){ var _crv=parseInt(st.colRows&&st.colRows['p'+(pi+1)+'c'+_cr],10); if(_crv>=1&&_crv<pR[pi]) _crw[_cr]=_crv; } _autoMapData.colRows=_crw; }catch(e){}
         /* ★ 같은 파트의 다른 칸 차량번호 지도 (자동 약도 주변 표시용) + 사용안함 칸 지도 */
         var _cellCars={};
         var _cellDisabled={};
@@ -2115,12 +2118,18 @@ window._docChoose = _docChoose;
     html+='<div style="overflow-x:auto;"><table><tbody>';
     var _gaps = d.colGaps || [];
     var _gapSpan = rows + 1; /* 데이터행 전체 + 하단 열이름행까지 세로로 이어지는 띠 */
+    /* VCOLROWS_V1: 열별 숨긴 위쪽 칸 수 — 고객 차량 칸이나 차량이 있는 칸은 절대 숨기지 않음(주차현황판과 같은 규칙) */
+    var _hT={};
+    try{ var _crm=d.colRows||{}; for(var _hc in _crm){ var _hcn=parseInt(_hc,10), _hn=parseInt(_crm[_hc],10); if(!(_hcn>=1&&_hcn<=cols&&_hn>=1&&_hn<rows)) continue; var _hh=rows-_hn;
+      for(var _hr=0;_hr<_hh;_hr++){ var _hl=d.cellCars?d.cellCars[_hcn+'_'+_hr]:null; if((_hcn===d.col&&_hr===d.row) || (_hl && /\d{4}/.test(String(_hl)))){ _hh=_hr; break; } }
+      if(_hh>0) _hT[_hcn]=_hh; } }catch(e){ _hT={}; }
     for(var r=0;r<rows;r++){
       var kan=rows-r; /* 칸 번호(아래부터) */
       html+='<tr><td style="font-size:10px;font-weight:800;color:#475569;white-space:nowrap;padding:0 4px;text-align:right;">'+kan+'칸</td>';
       for(var c2=1;c2<=cols;c2++){
         var isT=(c2===d.col && r===d.row);
-        if(isT){   /* ★(2026-11-03) 내 차 칸 — 📍와 함께 차량번호를 노란 글씨로 크게 */
+        if(_hT[c2] && r<_hT[c2]){ if(r===0) html+='<td class="amHid" rowspan="'+_hT[c2]+'"></td>'; }
+        else if(isT){   /* ★(2026-11-03) 내 차 칸 — 📍와 함께 차량번호를 노란 글씨로 크게 */
           var _tcn = (d.cellCars && d.cellCars[c2+'_'+r]) || (typeof car!=='undefined' ? car : '') || '';
           html+='<td class="amCell amTarget'+(_tcn?' amTWithCar':'')+'"><div class="amTPin">📍</div>'+(_tcn?'<div class="amTCar">'+_esc(_tcn)+'</div>':'')+'</td>'; }
         else{
@@ -2323,7 +2332,7 @@ window._docChoose = _docChoose;
   }, 12000);
 })();
 </script><!-- ★ 버전 표시 (하단 좌측) — 캐시 옛 버전 실행 여부 확인용 -->
-<div style="position:fixed;left:6px;bottom:6px;z-index:99990;color:#94A3B8;font-size:9px;font-weight:600;padding:2px 7px;pointer-events:none;font-family:inherit;opacity:.3;">앱 버전 2026-12-29h<!--APPVER_V1--></div>
+<div style="position:fixed;left:6px;bottom:6px;z-index:99990;color:#94A3B8;font-size:9px;font-weight:600;padding:2px 7px;pointer-events:none;font-family:inherit;opacity:.3;">앱 버전 2026-12-29o<!--APPVER_V1--></div>
 <style id="kdPressCss">
 /* ★ (2026-10-12) 탭 눌림 표시 + 탭 지연 제거
    · 누르는 순간 그 버튼(가장 안쪽의 누를 수 있는 요소 하나)만 살짝 어둡게, 작은 버튼은 살짝 작게
