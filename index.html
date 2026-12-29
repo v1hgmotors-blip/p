@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>/*PARTNAME_V1: ★(2026-12-29) 파트 이름(「1.PART」) 바꾸기 — 이 기기 저장(pb_part_names) + Firebase pb_settings/partNames 동기화. 이름이 없으면 「N.PART」 */
+window._pbPartNm=function(p){ try{ var m=JSON.parse(localStorage.getItem('pb_part_names')||'{}')||{}; var v=String(m[String(p)]||'').trim(); if(v) return v; }catch(e){} return p+'.PART'; };
+</script>
 <script>/*PMLINK_V1*/
 /* ★(2026-12-25) 상품화중 메모 배지 ↔ 키불출·QR약도 연동: 배지에 적힌 차량이면 「🔧 2580 차량은 상품화중입니다」 표시 */
 function _kdPmArr(v){ try{ return Array.isArray(v)?v.filter(Boolean):(v&&typeof v==='object'?Object.keys(v).map(function(k){return v[k];}).filter(Boolean):[]); }catch(e){ return []; } }
@@ -6547,7 +6550,7 @@ function _updateColPartSelect(){
   while(sel.options.length > 1) sel.remove(1);
   for(var p=1; p<=NUM_PARTS; p++){
     var opt = document.createElement('option');
-    opt.value = p; opt.textContent = p+'.PART';
+    opt.value = p; opt.textContent = _pbPartNm(p);
     sel.appendChild(opt);
   }
 }
@@ -8600,7 +8603,7 @@ function _syncCarFsSlider(){
   var lblEl  = document.getElementById('mCarFsLabel');
   if(!slider) return;
   var part = _modalCarFsPart || 1;
-  if(lblEl) lblEl.textContent = '🔡 차량번호 크기 (' + part + '.PART)';
+  if(lblEl) lblEl.textContent = '🔡 차량번호 크기 (' + _pbPartNm(part) + ')';
   var stored = _carFsMapGet(part);
   if(stored === 'auto'){
     /* 자동 모드: 슬라이더를 현재 fitLayout 계산값(이 파트 기준)으로 표시 */
@@ -9079,7 +9082,7 @@ function _appendPartDOM(p){
 
   var fixed = document.createElement('span');
   fixed.className = 'part-label-fixed';
-  fixed.textContent = '🅿️ '+p+'.PART\u00a0';
+  fixed.textContent = '🅿️ '+_pbPartNm(p)+'\u00a0';
   pl.appendChild(fixed);
 
   var inp = document.createElement('input');
@@ -9259,7 +9262,7 @@ function _rebuildGridDOM(){
     /* 🅿️ N.PART */
     var fi = document.createElement('span');
     fi.className = 'part-label-fixed';
-    fi.textContent = '\uD83C\uDD7F\uFE0F '+p+'.PART\u00a0';
+    fi.textContent = '\uD83C\uDD7F\uFE0F '+_pbPartNm(p)+'\u00a0';
     row1.appendChild(fi);
 
     /* 구역명 */
@@ -10116,7 +10119,7 @@ function _showPartSelectDeletePopup(){
       btn.type='button';
       btn.className='part-sel-del-btn'+(hasDataFlag?' has-data':'');
       btn.innerHTML='<span class="part-sel-del-chk">☐</span>'
-                   +'<span class="part-sel-del-txt"><span class="part-sel-del-name">'+pNum+'.PART &nbsp;<b>'+_pdEsc(lbl)+'</b></span>'
+                   +'<span class="part-sel-del-txt"><span class="part-sel-del-name">'+_pbPartNm(pNum)+' &nbsp;<b>'+_pdEsc(lbl)+'</b></span>'
                    +'<span class="part-sel-del-info">'+info+'</span></span>';
       btn.onclick=function(){ _togglePartDelSel(pNum, btn, hasDataFlag, lbl); };
       list.appendChild(btn);
@@ -10157,7 +10160,7 @@ function _goPartDeleteSelected(){
   var withData=list.filter(function(p){ return sel[p].hasData; });
   if(withData.length){
     var msg=document.getElementById('partDeleteMsg');
-    if(msg) msg.innerHTML='<b>'+withData.map(function(p){ return p+'.PART ('+_pdEsc(sel[p].label)+')'; }).join('<br>')+'</b><br>에 저장된 데이터가 있습니다.<br>(차량번호·키번호·메모·차주 등)<br>삭제하면 <b>영구 복구 불가</b>합니다.'
+    if(msg) msg.innerHTML='<b>'+withData.map(function(p){ return _pbPartNm(p)+' ('+_pdEsc(sel[p].label)+')'; }).join('<br>')+'</b><br>에 저장된 데이터가 있습니다.<br>(차량번호·키번호·메모·차주 등)<br>삭제하면 <b>영구 복구 불가</b>합니다.'
                          +(list.length>1?'<br><span style="color:#7C2D12;">선택한 '+list.length+'개 파트('+list.join(', ')+'.PART)를 함께 삭제합니다</span>':'');
     var confirmOv=document.getElementById('partDeleteOv');
     if(confirmOv) confirmOv.style.display='flex';
@@ -10516,7 +10519,7 @@ function _confirmDeleteSelectedPart(pNum,pIds,hasData){
   if(hasData){
     var label=localStorage.getItem(LS_PARTS[pNum-1])||(pNum+'.PART');
     var msg=document.getElementById('partDeleteMsg');
-    if(msg)msg.innerHTML='<b>'+pNum+'.PART ('+label+')</b>에<br>저장된 데이터가 있습니다.<br>(차량번호·키번호·메모·차주 등)<br>삭제하면 <b>영구 복구 불가</b>합니다.';
+    if(msg)msg.innerHTML='<b>'+_pbPartNm(pNum)+' ('+label+')</b>에<br>저장된 데이터가 있습니다.<br>(차량번호·키번호·메모·차주 등)<br>삭제하면 <b>영구 복구 불가</b>합니다.';
     var confirmOv=document.getElementById('partDeleteOv');
     if(confirmOv)confirmOv.style.display='flex';
     window._partDeleteCallback=function(){_doPartDeleteAny(pNum,pIds);};
@@ -10702,7 +10705,7 @@ function _applyPartOrder(order) {
   /* ★ 파트 번호 라벨 유지 */
   order.forEach(function(partNum) {
     var fixedEl = document.querySelector('#partWrap' + partNum + ' .part-label-fixed');
-    if (fixedEl) fixedEl.textContent = '\uD83C\uDD7F\uFE0F ' + partNum + '.PART\u00a0';
+    if (fixedEl) fixedEl.textContent = '\uD83C\uDD7F\uFE0F ' + _pbPartNm(partNum) + '\u00a0';
   });
 }
 
@@ -10736,7 +10739,7 @@ function _partDragStart(partNum, cx, cy) {
   if (!ghost) return;
   var extraEl = document.getElementById('partExtra' + partNum);
   var extraTxt = extraEl ? extraEl.value : '';
-  ghost.textContent = '🅿️ ' + partNum + '.PART' + (extraTxt ? '  ' + extraTxt : '');
+  ghost.textContent = '🅿️ ' + _pbPartNm(partNum) + (extraTxt ? '  ' + extraTxt : '');
   ghost.style.display = 'block';
   ghost.style.left = (cx - 60) + 'px';
   ghost.style.top  = (cy - 22) + 'px';
@@ -14250,7 +14253,7 @@ function showDispatchPopup(entryOrCar){
     try{ var _n=String(matchData.num==null?'':matchData.num).trim(); _dpKey=(_n && _n!=='0')?_n:''; }catch(e){}
     var _dpWhere=[_dpCol,_dpRow].filter(function(x){ return x; }).join(' ');
     document.getElementById('dpBadge').textContent=(_dpKey?('🔑 키번호 '+_dpKey+'  ·  '):'🔑 키번호 없음  ·  ')+(_dpWhere||((matchIdx+1)+'번 칸'));
-    document.getElementById('dpSlot').textContent='📍 '+_dpPart+'.PART '+(_dpWhere||((matchIdx+1)+'번 칸'))+'에서 키 불출됨';
+    document.getElementById('dpSlot').textContent='📍 '+_pbPartNm(_dpPart)+' '+(_dpWhere||((matchIdx+1)+'번 칸'))+'에서 키 불출됨';
     /* 상태 */
     var stEl=document.getElementById('dpStatus');
     if(matchData.status==='contract'){
@@ -16049,7 +16052,7 @@ function saveSlot(){
     if(dupIdx>=0){
       var dupPart=slotToPart(dupIdx);
       var errEl=document.getElementById('mDupError');
-      errEl.innerHTML='⛔ 이미 등록된 차량번호입니다!<br><span class="dup-slot">'+(dupIdx+1)+'번 칸 ('+dupPart+'.PART) 에 등록됨</span>';
+      errEl.innerHTML='⛔ 이미 등록된 차량번호입니다!<br><span class="dup-slot">'+(dupIdx+1)+'번 칸 ('+_pbPartNm(dupPart)+') 에 등록됨</span>';
       errEl.classList.add('show');
       setTimeout(function(){errEl.classList.remove('show');},3500);
       return; /* 저장 차단 */
@@ -29798,13 +29801,24 @@ html.pb-mon #pbMonExit{display:block;}
       }catch(e){} }
       /* ★ 좌우·위아래 꽉 차게: 칸을 늘려서 남는 공간을 채움 */
       if(maxH>0 && !_car){ t.classList.add('dpm-fill');
+        /* ★(2026-12-29) MONFIT_V1: 세로가 긴 화면에서 칸이 위아래로 지나치게 길어지지 않게 — 높이는 원래 비율의 1.3배까지만 늘림(남는 위아래는 여백) */
+        var _mH=maxH; try{ if(w>0 && hh>0){ _mH=Math.max(60, Math.min(maxH, Math.round(maxW*(hh/w)*1.3))); } }catch(_e){}
         for(var k=0;k<4;k++){   /* 칸 글씨 때문에 넘치면 조금씩 줄여서 꽉 맞춤 */
-          t.style.zoom=z.toFixed(3); t.style.width=Math.floor(maxW/z)+'px'; t.style.height=Math.floor(maxH/z)+'px';
-          var rb=t.getBoundingClientRect(), ov=Math.max(rb.width/maxW, rb.height/maxH);
+          t.style.zoom=z.toFixed(3); t.style.width=Math.floor(maxW/z)+'px'; t.style.height=Math.floor(_mH/z)+'px';
+          var rb=t.getBoundingClientRect(), ov=Math.max(rb.width/maxW, rb.height/_mH);
           if(ov<=1.005) break; z=Math.max(.3, z/ov*0.99);
-        } }
+        }
+        /* 줄마다 칸 높이를 똑같이 (화면 좌표로 계산 → 확대 배율로 나눔) */
+        try{ var _trs=t.querySelectorAll(':scope > tbody > tr'); if(_trs.length>1){ var _zz=parseFloat(t.style.zoom)||1, _n=_trs.length-1;
+          var _RH=t.getBoundingClientRect().height, _hr=_trs[_n].getBoundingClientRect().height;
+          var _rh=Math.max(14, Math.floor((_RH-_hr)/_n/_zz)); for(var _i=0;_i<_n;_i++) _trs[_i].style.height=_rh+'px'; } }catch(_e){}
+        /* 마지막 확인: 약도 칸 밖으로 넘치면(위·아래 잘림) 조금 줄임 */
+        try{ for(var _k2=0;_k2<4;_k2++){ var _rb2=t.getBoundingClientRect(), _ov2=Math.max(_rb2.width/maxW, _rb2.height/_mH); if(_ov2<=1.005) break; z=Math.max(.3, (parseFloat(t.style.zoom)||z)/_ov2*0.99); t.style.zoom=z.toFixed(3); t.style.width=Math.floor(maxW/z)+'px'; } }catch(_e){}
+      }
+      try{ if(window._pbDpmHdrFit) window._pbDpmHdrFit(t); }catch(_e){}
     }catch(e){}
   }
+  window._pbDpmFit=fit;   /*MONFIT_V1*/
   /* QR — 기존 약도 팝업과 같은 규칙(단축링크 우선, 실패/로컬모드면 긴 주소). 불출건당 1번만 생성 */
   function qrUrl(gi, entry, cb){
     var eid=String((entry&&entry.id)||''), key=eid||('c'+carOf(entry));
@@ -30303,7 +30317,7 @@ html.pb-mon #pbMonExit{display:block;}
   function locText(i){
     try{
       var p=slotToPart(i), off=PART_OFFSETS[p-1]||0;
-      var ex=document.getElementById('partExtra'+p); var nm=p+'.PART'+(ex&&ex.value.trim()?' '+ex.value.trim():'');
+      var ex=document.getElementById('partExtra'+p); var nm=_pbPartNm(p)+(ex&&ex.value.trim()?' '+ex.value.trim():'');
       var hcs=document.querySelectorAll('.col-hc[data-part="'+p+'"]'), col='';
       if(hcs.length){ var c=(i-off)%hcs.length; var h=hcs[c]; col=h?(h.querySelector('input')?h.querySelector('input').value:h.textContent).trim():''; }
       return nm+(col?' · '+col:'');
@@ -31667,7 +31681,7 @@ html.pb-mon #kdAppVer{right:auto !important;left:8px;}   /* 모니터 화면: �
   function fmt(t){ var d=new Date(t); return d.getFullYear()+'.'+(d.getMonth()+1)+'.'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
   function loc(idx){
     try{ var pl=_gidxToPartLocal(idx); if(!pl) return ''; var cols=PART_COL_COUNTS[pl.part-1]||COLS_PER_PART;
-      var c=(pl.local%cols)+1, r=Math.floor(pl.local/cols)+1; return pl.part+'.PART · '+getColName(pl.part,c)+' · '+r+'행'; }catch(e){ return ''; }
+      var c=(pl.local%cols)+1, r=Math.floor(pl.local/cols)+1; return _pbPartNm(pl.part)+' · '+getColName(pl.part,c)+' · '+r+'행'; }catch(e){ return ''; }
   }
   function localList(){ try{ return JSON.parse(localStorage.getItem(LOCAL_KEY)||'[]')||[]; }catch(e){ return []; } }
   function localSave(a){ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(a.slice(-2000))); }catch(e){} }
@@ -32768,9 +32782,9 @@ window._pmbOwnerChips=function(){
   });
 };
 </script>
-<div id="kdAppVer" style="position:fixed;right:8px;bottom:6px;z-index:99989;color:#94A3B8;font-size:10px;font-weight:600;letter-spacing:.2px;pointer-events:none;opacity:.3;font-family:inherit;">앱 버전 2026-12-29d</div>
+<div id="kdAppVer" style="position:fixed;right:8px;bottom:6px;z-index:99989;color:#94A3B8;font-size:10px;font-weight:600;letter-spacing:.2px;pointer-events:none;opacity:.3;font-family:inherit;">앱 버전 2026-12-29g</div>
 <script>/*APPVER_V1*/ /* ★(2026-12-28) 앱 버전 표시 — 수정할 때마다 아래 날짜+글자를 올림 (새 파일이 올라갔는지 확인용) */
-window.KD_APP_VERSION='2026-12-29d';   /*APPVER_STR*/
+window.KD_APP_VERSION='2026-12-29g';   /*APPVER_STR*/
 /*APPVER_V2: 최대한 투명하게 + 아래 메뉴바(키불출앱)와 겹치지 않게 메뉴바 바로 위에 표시*/
 (function(){ function pos(){ try{ var v=document.getElementById('kdAppVer'), n=document.getElementById('bottomNav')||document.querySelector('.bottom-nav'); if(!v) return;
   var h=0; if(n){ var r=n.getBoundingClientRect(); if(r.height>0 && getComputedStyle(n).display!=='none' && r.top<window.innerHeight) h=Math.max(0, window.innerHeight-r.top); }
@@ -32864,6 +32878,152 @@ window.KD_APP_VERSION='2026-12-29d';   /*APPVER_STR*/
   }
   if(!arm()){ var n=0, iv=setInterval(function(){ if(arm() || ++n>40) clearInterval(iv); }, 250); }
   window.addEventListener('resize', close);
+})();
+</script>
+<style>/*PARTNAME_V1*/ .part-label-fixed.pb-pn-edit{cursor:pointer;border-radius:6px;}
+.part-label-fixed.pb-pn-edit:hover{background:rgba(255,255,255,.14);}
+#pbPnOv{position:fixed;inset:0;z-index:2147483600;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:14px;}
+#pbPnBox{background:#fff;border-radius:16px;width:min(360px,94vw);padding:16px;box-shadow:0 18px 44px rgba(0,0,0,.35);font-family:inherit;}
+#pbPnBox .t{font-size:16px;font-weight:900;color:#1E3A8A;margin-bottom:4px;}
+#pbPnBox .s{font-size:12px;color:#64748B;font-weight:700;margin-bottom:10px;line-height:1.5;}
+#pbPnBox input{width:100%;box-sizing:border-box;border:2px solid #93C5FD;border-radius:10px;padding:10px 12px;font-size:16px;font-weight:800;font-family:inherit;outline:none;}
+#pbPnBox input:focus{border-color:#1D4ED8;}
+#pbPnBox .b{display:flex;gap:6px;margin-top:12px;}
+#pbPnBox .b button{flex:1;border:none;border-radius:10px;padding:10px 0;font-size:14px;font-weight:900;cursor:pointer;font-family:inherit;}
+</style>
+<script>/*PARTNAME_V1*/
+(function(){
+  var KEY='pb_part_names';
+  function get(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}')||{}; }catch(e){ return {}; } }
+  function setAll(m, push){
+    var c={}; Object.keys(m||{}).forEach(function(k){ var v=String(m[k]||'').trim().slice(0,16); if(v && /^\d+$/.test(k)) c[k]=v; });
+    try{ if(Object.keys(c).length) localStorage.setItem(KEY, JSON.stringify(c)); else localStorage.removeItem(KEY); }catch(e){}
+    if(push && typeof pushSettings==='function'){ try{ pushSettings({partNames: Object.keys(c).length?c:null}); }catch(e){} }
+    apply();
+  }
+  function np(){ try{ return NUM_PARTS; }catch(e){ return 0; } }
+  function apply(){
+    try{
+      document.querySelectorAll('.part-label-fixed').forEach(function(el){
+        var w=el.closest('[id^="partWrap"]'); var p=w ? parseInt(String(w.id).replace(/\D/g,''),10) : NaN;
+        if(!p){ var m=/(\d+)\.PART/.exec(el.getAttribute('data-pn')||''); }
+        if(!p) return;
+        var t='\uD83C\uDD7F\uFE0F '+_pbPartNm(p)+'\u00a0';
+        if(el.textContent!==t) el.textContent=t;
+        el.setAttribute('data-pn', p);
+        if(!el.classList.contains('pb-pn-edit')){ el.classList.add('pb-pn-edit'); el.title='눌러서 파트 이름 수정'; }
+      });
+      /* 파트 고르는 목록(차량번호 크기 등) */
+      document.querySelectorAll('select option').forEach(function(o){
+        var v=parseInt(o.value,10); if(!v || v>np()) return;
+        if(/^\d+\.PART$/.test(o.textContent) || o.getAttribute('data-pn')){ var t=_pbPartNm(v); if(o.textContent!==t){ o.textContent=t; } o.setAttribute('data-pn','1'); }
+      });
+    }catch(e){}
+  }
+  window._pbPartNamesApply=apply;
+  function edit(p){
+    var old=document.getElementById('pbPnOv'); if(old) old.remove();
+    var m=get(), cur=String(m[String(p)]||'');
+    var ov=document.createElement('div'); ov.id='pbPnOv';
+    ov.innerHTML='<div id="pbPnBox"><div class="t">✏️ '+p+'번 파트 이름</div>'
+      +'<div class="s">비워 두면 기본 이름 「'+p+'.PART」로 돌아갑니다.<br>모든 기기(주차현황판·모니터·출고서류앱 판매기록)에 같이 바뀝니다.</div>'
+      +'<input type="text" maxlength="16" placeholder="'+p+'.PART">'
+      +'<div class="b"><button type="button" data-a="x" style="background:#E2E8F0;color:#334155;">취소</button><button type="button" data-a="r" style="background:#FEE2E2;color:#B91C1C;">기본값</button><button type="button" data-a="s" style="background:#1D4ED8;color:#fff;">저장</button></div></div>';
+    document.body.appendChild(ov);
+    var inp=ov.querySelector('input'); inp.value=cur; setTimeout(function(){ try{ inp.focus(); inp.select(); }catch(e){} }, 30);
+    function done(a){
+      if(a==='s' || a==='r'){
+        var v=a==='r' ? '' : String(inp.value||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,16);
+        var mm=get(); if(v && v!==p+'.PART') mm[String(p)]=v; else delete mm[String(p)];
+        setAll(mm, true);
+        try{ if(typeof showAlert==='function'){ showAlert('✅ 파트 이름: '+_pbPartNm(p)); setTimeout(function(){ try{ hideAlert(); }catch(e){} }, 1600); } }catch(e){}
+      }
+      ov.remove();
+    }
+    ov.addEventListener('click', function(e){ if(e.target===ov) return done('x'); var b=e.target.closest('button[data-a]'); if(b) done(b.getAttribute('data-a')); });
+    inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); done('s'); } else if(e.key==='Escape'){ done('x'); } });
+  }
+  window._pbPartNameEdit=edit;
+  document.addEventListener('click', function(e){
+    var el=e.target && e.target.closest ? e.target.closest('.part-label-fixed.pb-pn-edit') : null; if(!el) return;
+    var p=parseInt(el.getAttribute('data-pn'),10); if(!p) return;
+    e.preventDefault(); e.stopPropagation(); edit(p);
+  }, true);
+  /* 다른 기기에서 바꾼 이름 받기 (pb_settings 전체가 올 때 partNames 를 따름) */
+  function wrapRemote(){
+    if(typeof window.applyRemoteSettings!=='function' || window.applyRemoteSettings.__pn) return false;
+    var o=window.applyRemoteSettings;
+    var w=function(data){ var r=o.apply(this, arguments); try{ if(data && typeof data==='object' && ('numParts' in data || 'partLabels' in data || 'partNames' in data)) setAll(data.partNames||{}, false); }catch(e){} return r; };
+    w.__pn=1; window.applyRemoteSettings=w; try{ applyRemoteSettings=w; }catch(e){}
+    return true;
+  }
+  /* 파트를 지우면 뒤 파트 번호가 당겨지므로 이름도 같이 당김 */
+  function remap(dels){
+    var m=get(), n={}, keep=[], before=np()+dels.length;
+    for(var p=1;p<=before;p++) if(dels.indexOf(p)<0) keep.push(p);
+    keep.forEach(function(oldP, i){ if(m[String(oldP)]) n[String(i+1)]=m[String(oldP)]; });
+    setAll(n, true);
+  }
+  function wrapDel(name, getDels){
+    try{
+      var o=window[name]; if(typeof o!=='function' || o.__pn) return;
+      var w=function(){ var before=np(), dels=[]; try{ dels=getDels.apply(null, arguments)||[]; }catch(e){}
+        var r=o.apply(this, arguments);
+        try{ var after=np(); if(after<before && dels.length===before-after) remap(dels.map(function(x){ return parseInt(x,10); })); else apply(); }catch(e){}
+        return r; };
+      w.__pn=1; window[name]=w;
+    }catch(e){}
+  }
+  function hookAll(){
+    var ok=wrapRemote();
+    wrapDel('_doPartsDeleteCommit', function(dels){ return Array.isArray(dels)?dels.slice():[]; });
+    wrapDel('_doPartDeleteAny', function(t){ return [t]; });
+    wrapDel('_doPartDelete', function(t){ return [t]; });
+    return ok;
+  }
+  if(!hookAll()){ var n=0, iv=setInterval(function(){ if(hookAll() || ++n>40) clearInterval(iv); }, 250); }
+  apply();
+  window.addEventListener('load', apply);
+  setInterval(apply, 1500);   /* 파트를 다시 그려도 이름 유지 */
+})();
+</script>
+<style>/*MONFIT_V1*/ .dpm-map table .dpm-h{overflow:hidden;}
+#pbMonShow .dpm-map{overflow:hidden;}
+</style>
+<script>/*MONFIT_V1: ★(2026-12-29) 약도(모니터·키불출 팝업) 열 이름이 잘리지 않게 글씨를 줄임 + QR·제목 크기가 바뀌면 약도를 다시 맞춤 */
+(function(){
+  window._pbDpmHdrFit=function(t){
+    try{
+      (t||document).querySelectorAll('.dpm-h').forEach(function(h){
+        h.style.fontSize=''; h.style.whiteSpace=''; h.style.letterSpacing='';
+        if(h.scrollWidth<=h.clientWidth+1) return;
+        var fs=parseFloat(getComputedStyle(h).fontSize)||10, n=0; h.style.letterSpacing='-0.3px';
+        while(h.scrollWidth>h.clientWidth+1 && fs>6.5 && n<16){ fs-=0.5; n++; h.style.fontSize=fs+'px'; }
+        if(h.scrollWidth>h.clientWidth+1){ h.style.whiteSpace='normal'; h.style.wordBreak='keep-all'; h.style.lineHeight='1.1'; }
+      });
+    }catch(e){}
+  };
+  var tm=null;
+  function refit(){ clearTimeout(tm); tm=setTimeout(function(){
+    try{
+      if(typeof window._pbDpmFit!=='function') return;
+      var mb=document.getElementById('pbMonMap');
+      if(mb && mb.offsetParent && document.documentElement.classList.contains('pb-mon') && mb.querySelector('.dpm-map table')) window._pbDpmFit(mb, window.innerWidth, -1, 4);
+      var w=document.getElementById('dpMapWrap');
+      if(w && w.offsetParent && w.querySelector('.dpm-map table')) window._pbDpmFit(w, window.innerWidth, -1, 4);
+    }catch(e){}
+  }, 120); }
+  function arm(){
+    if(typeof ResizeObserver!=='function') return true;
+    var bar=document.getElementById('pbMonBar'), mb=document.getElementById('pbMonMap'); if(!bar && !mb) return false;
+    if(window._pbDpmRO) return true;
+    var last={};
+    window._pbDpmRO=new ResizeObserver(function(es){ var ch=false; es.forEach(function(e){ var k=e.target.id, h=Math.round(e.contentRect.height)+'x'+Math.round(e.contentRect.width); if(last[k]!==h){ last[k]=h; ch=true; } }); if(ch) refit(); });
+    if(bar) window._pbDpmRO.observe(bar);
+    var top=document.querySelector('#pbMonMap .dpm-top'); if(top) window._pbDpmRO.observe(top);
+    return true;
+  }
+  if(!arm()){ var n=0, iv=setInterval(function(){ if(arm() || ++n>40) clearInterval(iv); }, 300); }
 })();
 </script>
 </body>
