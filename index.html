@@ -16034,7 +16034,9 @@ function saveSlot(){
   /* ★(2026-11-05) 번호판 모양(예: 서울12가3456 · 12가3456)이면 예외에서 제외 → 차주 필수·중복검사 적용.
      「청운임대1」처럼 번호판이 아닌 이름 입력만 차주 없이 저장 허용 */
   var _carLooksLikePlate = /\d{2,3}\s*[가-힣]\s*\d{4}/.test(car||'');
-  var _skipOwnerAndDupCheck = (_carHasKorean2 || _carStartsWithLetters3) && !_carLooksLikePlate;
+  /* ★(2026-12-29) CARNODIGIT_V1: 차량번호에 숫자가 하나도 없으면(🚗⏫ 같은 아이콘·표시용 글자) 차량번호가 아니므로 중복검사·차주필수 무시하고 저장 */
+  var _carNoDigit = !!String(car||'').trim() && !/[0-9]/.test(String(car||''));
+  var _skipOwnerAndDupCheck = (_carHasKorean2 || _carStartsWithLetters3 || _carNoDigit) && !_carLooksLikePlate;
 
   /* ★ 중복 차량번호 체크 (사용안함·빈칸·같은칸 제외, 예외조건 해당시 스킵) */
   if(car&&!dis&&!_skipOwnerAndDupCheck){
@@ -32782,9 +32784,9 @@ window._pmbOwnerChips=function(){
   });
 };
 </script>
-<div id="kdAppVer" style="position:fixed;right:8px;bottom:6px;z-index:99989;color:#94A3B8;font-size:10px;font-weight:600;letter-spacing:.2px;pointer-events:none;opacity:.3;font-family:inherit;">앱 버전 2026-12-29h</div>
+<div id="kdAppVer" style="position:fixed;right:8px;bottom:6px;z-index:99989;color:#94A3B8;font-size:10px;font-weight:600;letter-spacing:.2px;pointer-events:none;opacity:.3;font-family:inherit;">앱 버전 2026-12-29j</div>
 <script>/*APPVER_V1*/ /* ★(2026-12-28) 앱 버전 표시 — 수정할 때마다 아래 날짜+글자를 올림 (새 파일이 올라갔는지 확인용) */
-window.KD_APP_VERSION='2026-12-29h';   /*APPVER_STR*/
+window.KD_APP_VERSION='2026-12-29j';   /*APPVER_STR*/
 /*APPVER_V2: 최대한 투명하게 + 아래 메뉴바(키불출앱)와 겹치지 않게 메뉴바 바로 위에 표시*/
 (function(){ function pos(){ try{ var v=document.getElementById('kdAppVer'), n=document.getElementById('bottomNav')||document.querySelector('.bottom-nav'); if(!v) return;
   var h=0; if(n){ var r=n.getBoundingClientRect(); if(r.height>0 && getComputedStyle(n).display!=='none' && r.top<window.innerHeight) h=Math.max(0, window.innerHeight-r.top); }
