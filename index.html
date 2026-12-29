@@ -32768,15 +32768,103 @@ window._pmbOwnerChips=function(){
   });
 };
 </script>
-<div id="kdAppVer" style="position:fixed;right:8px;bottom:6px;z-index:99989;color:#94A3B8;font-size:10px;font-weight:600;letter-spacing:.2px;pointer-events:none;opacity:.3;font-family:inherit;">앱 버전 2026-12-28c</div>
+<div id="kdAppVer" style="position:fixed;right:8px;bottom:6px;z-index:99989;color:#94A3B8;font-size:10px;font-weight:600;letter-spacing:.2px;pointer-events:none;opacity:.3;font-family:inherit;">앱 버전 2026-12-29d</div>
 <script>/*APPVER_V1*/ /* ★(2026-12-28) 앱 버전 표시 — 수정할 때마다 아래 날짜+글자를 올림 (새 파일이 올라갔는지 확인용) */
-window.KD_APP_VERSION='2026-12-28c';   /*APPVER_STR*/
+window.KD_APP_VERSION='2026-12-29d';   /*APPVER_STR*/
 /*APPVER_V2: 최대한 투명하게 + 아래 메뉴바(키불출앱)와 겹치지 않게 메뉴바 바로 위에 표시*/
 (function(){ function pos(){ try{ var v=document.getElementById('kdAppVer'), n=document.getElementById('bottomNav')||document.querySelector('.bottom-nav'); if(!v) return;
   var h=0; if(n){ var r=n.getBoundingClientRect(); if(r.height>0 && getComputedStyle(n).display!=='none' && r.top<window.innerHeight) h=Math.max(0, window.innerHeight-r.top); }
   v.style.bottom=(h?h+2:6)+'px'; }catch(e){} }
   pos(); window.addEventListener('resize', pos); setInterval(pos, 1500); })();
 (function(){ try{ ['pbVerBadge','kdVerBadge'].forEach(function(id){ var b=document.getElementById(id); if(b) b.textContent='앱 버전 '+window.KD_APP_VERSION; }); }catch(e){} })();
+</script>
+<style>/*PBOWNERPICK_V1: ★(2026-12-29) 「🚗 N대」를 버튼으로 — 누르면 차주 목록, 고르면 그 차주 칸만 보이게(나머지 칸은 흐리게) */
+#carCountBadge.kd-ownpick{cursor:pointer;user-select:none;}
+#carCountBadge.kd-ownpick::after{content:' ▾';font-size:.85em;opacity:.85;}
+#carCountBadge.kd-ownpick.on{outline:2px solid #FDE047;outline-offset:1px;}
+#kdOwnPop{position:fixed;z-index:2147483600;background:#fff;border:2px solid #1E3A8A;border-radius:14px;box-shadow:0 12px 34px rgba(15,23,42,.3);padding:10px;width:min(360px,92vw);max-height:60vh;overflow:auto;font-family:inherit;}
+#kdOwnPop .hd{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:900;color:#1E3A8A;margin-bottom:8px;}
+#kdOwnPop .hd button{margin-left:auto;border:none;background:#E2E8F0;color:#334155;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;}
+#kdOwnPop .ls{display:flex;flex-wrap:wrap;gap:6px;}
+#kdOwnPop .ch{border:1.5px solid #93C5FD;background:#EFF6FF;color:#1E3A8A;border-radius:16px;padding:6px 11px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;}
+#kdOwnPop .ch b{display:inline-block;margin-left:5px;min-width:18px;padding:0 5px;border-radius:9px;background:#1E3A8A;color:#fff;font-size:11px;line-height:17px;text-align:center;}
+#kdOwnPop .ch.on{background:#1E3A8A;color:#fff;border-color:#1E3A8A;}
+#kdOwnPop .ch.on b{background:#FDE047;color:#1E3A8A;}
+#kdOwnPop .all{border-color:#334155;background:#F1F5F9;color:#334155;}
+#kdOwnPop .em{font-size:12.5px;color:#64748B;font-weight:700;padding:6px 2px;}
+.pb-own-dim{opacity:.13 !important;filter:grayscale(1) !important;pointer-events:none;}
+</style>
+<script>/*PBOWNERPICK_V1*/
+(function(){
+  var cur='';
+  function S(){ try{ return (typeof getSlots==='function'?getSlots():{})||{}; }catch(e){ return {}; } }
+  function N(){ try{ return typeof TOTAL!=='undefined'?TOTAL:0; }catch(e){ return 0; } }
+  function owners(){
+    var s=S(), m={}, list=[];
+    for(var i=0;i<N();i++){ var d=s[i]||{}; if(d.disabled || !d.car) continue; try{ if(typeof extract4==='function' && !extract4(d.car).length) continue; }catch(_e){} /*PBOWNERPICK_V2: 「N대」와 같은 기준 — 4자리 번호 있는 차량만 (방화문 등 표시용 칸 제외)*/ var n=String(d.owner||'').trim(); if(!n) continue; if(!m[n]){ m[n]=0; list.push(n); } m[n]++; }
+    function ko(x){ return /^[\uAC00-\uD7A3\u3131-\u318E]/.test(x); }
+    list.sort(function(a,b){ var ka=ko(a), kb=ko(b); if(ka!==kb) return ka?-1:1; return a.localeCompare(b,'ko'); });
+    return list.map(function(n){ return {n:n, c:m[n]}; });
+  }
+  function dim(){
+    var s=S(), on=!!cur;
+    for(var i=0;i<N();i++){ var el=document.getElementById('slot_'+i); if(!el) continue;
+      var d=s[i]||{}, hit=on && !d.disabled && ((d.owner && String(d.owner).indexOf(cur)!==-1));
+      el.classList.toggle('pb-own-dim', on && !hit); }
+    var b=document.getElementById('carCountBadge'); if(b) b.classList.toggle('on', on);
+  }
+  function setFilter(n){ cur=n||''; window._pbOwnFilter=cur; dim(); }
+  function close(){ var p=document.getElementById('kdOwnPop'); if(p) p.remove(); document.removeEventListener('mousedown', outside, true); document.removeEventListener('touchstart', outside, true); }
+  function outside(e){ var p=document.getElementById('kdOwnPop'), b=document.getElementById('carCountBadge'); if(p && !p.contains(e.target) && !(b && b.contains(e.target))) close(); }
+  function E(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function pick(n){
+    close();
+    if(!n){ if(typeof clearSearch==='function') clearSearch(); setFilter(''); return; }
+    var el=document.getElementById('searchInput'); if(el) el.value=n;
+    try{ var cb=document.getElementById('searchClearBtn'); if(cb) cb.className='search-clear-btn visible'; }catch(e){}
+    if(typeof doSearch==='function') doSearch();
+    setFilter(n);
+  }
+  function open(){
+    if(document.getElementById('kdOwnPop')){ close(); return; }
+    var b=document.getElementById('carCountBadge'); if(!b) return;
+    var os=owners();
+    var p=document.createElement('div'); p.id='kdOwnPop';
+    p.innerHTML='<div class="hd">👤 차주별 보기 <span style="font-size:11px;color:#64748B;font-weight:700;">(차주 '+os.length+'명)</span><button type="button" data-x="1">닫기</button></div>'
+      + (os.length ? '<div class="ls"><button type="button" class="ch all" data-n="">📋 전체 보기</button>'
+          + os.map(function(o){ return '<button type="button" class="ch'+(o.n===cur?' on':'')+'" data-n="'+E(o.n)+'">'+E(o.n)+'<b>'+o.c+'</b></button>'; }).join('') + '</div>'
+        : '<div class="em">차주이름이 저장된 칸이 없습니다.</div>');
+    p.addEventListener('click', function(e){
+      var t=e.target.closest('button'); if(!t) return;
+      if(t.getAttribute('data-x')){ close(); return; }
+      if(t.hasAttribute('data-n')) pick(t.getAttribute('data-n'));
+    });
+    document.body.appendChild(p);
+    var r=b.getBoundingClientRect(), pw=p.offsetWidth, ph=p.offsetHeight;
+    var left=Math.max(6, Math.min(r.left, window.innerWidth-pw-6));
+    var top=r.bottom+6; if(top+ph>window.innerHeight-6) top=Math.max(6, r.top-ph-6);
+    p.style.left=left+'px'; p.style.top=top+'px';
+    setTimeout(function(){ document.addEventListener('mousedown', outside, true); document.addEventListener('touchstart', outside, true); }, 0);
+  }
+  window._pbOwnPickOpen=open;
+  /* 검색을 지우거나 다른 글자를 치면 흐림 해제 */
+  function wrapG(name, fn){ try{ var o=window[name]; if(typeof o!=='function' || o.__kdOwn) return; var w=function(){ var r=o.apply(this, arguments); try{ fn(); }catch(e){} return r; }; w.__kdOwn=1; window[name]=w; }catch(e){} }
+  wrapG('clearSearch', function(){ setFilter(''); });
+  wrapG('onSearchInput', function(){ var el=document.getElementById('searchInput'); if(cur && (!el || el.value.trim()!==cur)) setFilter(''); });
+  /* 칸이 다시 그려져도 흐림 유지 */
+  setInterval(function(){ if(cur) dim(); }, 1200);
+  function arm(){
+    var b=document.getElementById('carCountBadge'); if(!b) return false;
+    if(b.dataset.kdOwn) return true;
+    b.dataset.kdOwn='1'; b.classList.add('kd-ownpick'); b.setAttribute('role','button'); b.setAttribute('tabindex','0');
+    b.title='눌러서 차주별로 보기';
+    b.addEventListener('click', function(e){ e.stopPropagation(); open(); });
+    b.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } });
+    return true;
+  }
+  if(!arm()){ var n=0, iv=setInterval(function(){ if(arm() || ++n>40) clearInterval(iv); }, 250); }
+  window.addEventListener('resize', close);
+})();
 </script>
 </body>
 </html>
