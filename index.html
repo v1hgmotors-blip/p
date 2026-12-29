@@ -32785,9 +32785,9 @@ window._pmbOwnerChips=function(){
   });
 };
 </script>
-<div id="kdAppVer" style="position:fixed;right:8px;bottom:6px;z-index:99989;color:#94A3B8;font-size:10px;font-weight:600;letter-spacing:.2px;pointer-events:none;opacity:.3;font-family:inherit;">앱 버전 2026-12-29k</div>
+<div id="kdAppVer" style="position:fixed;right:8px;bottom:6px;z-index:99989;color:#94A3B8;font-size:10px;font-weight:600;letter-spacing:.2px;pointer-events:none;opacity:.3;font-family:inherit;">앱 버전 2026-12-29m</div>
 <script>/*APPVER_V1*/ /* ★(2026-12-28) 앱 버전 표시 — 수정할 때마다 아래 날짜+글자를 올림 (새 파일이 올라갔는지 확인용) */
-window.KD_APP_VERSION='2026-12-29k';   /*APPVER_STR*/
+window.KD_APP_VERSION='2026-12-29m';   /*APPVER_STR*/
 /*APPVER_V2: 최대한 투명하게 + 아래 메뉴바(키불출앱)와 겹치지 않게 메뉴바 바로 위에 표시*/
 (function(){ function pos(){ try{ var v=document.getElementById('kdAppVer'), n=document.getElementById('bottomNav')||document.querySelector('.bottom-nav'); if(!v) return;
   var h=0; if(n){ var r=n.getBoundingClientRect(); if(r.height>0 && getComputedStyle(n).display!=='none' && r.top<window.innerHeight) h=Math.max(0, window.innerHeight-r.top); }
@@ -33027,6 +33027,180 @@ window.KD_APP_VERSION='2026-12-29k';   /*APPVER_STR*/
     return true;
   }
   if(!arm()){ var n=0, iv=setInterval(function(){ if(arm() || ++n>40) clearInterval(iv); }, 300); }
+})();
+</script>
+<style>/*COLROWS_V1*/
+.parking-grid > .pb-colrow-wrap{display:flex;flex-direction:column;gap:2px;min-height:0;min-width:0;}
+.pb-colrow-wrap > .slot{flex:1 1 0 !important;height:auto !important;min-height:0;}
+.pb-colrow-wrap > .slot.pb-colrow-hide{display:none !important;}
+#_colRowsBox{margin-top:8px;background:#334155;border-radius:9px;padding:8px;}
+#_colRowsBox .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+#_colRowsBox .hd span:first-child{color:#FACC15;font-size:12px;font-weight:800;}
+#_colRowsBox .row{display:flex;align-items:center;gap:6px;}
+#_colRowsBox button{flex:0 0 auto;width:40px;height:34px;background:#475569;color:#fff;border:none;border-radius:8px;font-size:18px;font-weight:900;cursor:pointer;font-family:inherit;}
+#_colRowsBox button:disabled{opacity:.35;cursor:default;}
+#_colRowsBox .v{flex:1;text-align:center;color:#fff;font-size:15px;font-weight:900;}
+#_colRowsBox .hint{color:#CBD5E1;font-size:10.5px;margin-top:5px;line-height:1.4;}
+</style>
+<style>/*COLCENTER_V1: ★(2026-12-29) 「이 열 칸 수」로 커진 칸 — 차량번호·메모를 칸 세로 가운데로 (글자 크기 그대로, 칸 번호·배지 위치 그대로) */
+.pb-colrow-wrap > .slot{padding-top:calc(var(--slot-num-sz,22px) + 2px) !important;}
+.pb-colrow-wrap > .slot > .slot-car,
+.pb-colrow-wrap > .slot > .slot-empty,
+.pb-colrow-wrap > .slot > .slot-disabled-wrap{margin-top:auto !important;}
+.pb-colrow-wrap > .slot > .slot-memo{order:1;flex:0 1 auto !important;height:auto !important;}
+.pb-colrow-wrap > .slot::after{content:'';display:block;order:2;margin-top:auto;flex:0 0 0;width:0;height:0;}
+.pb-colrow-wrap > .slot > .slot-status,
+.pb-colrow-wrap > .slot > .slot-encar-badge,
+.pb-colrow-wrap > .slot > .slot-inspect-badge{order:3;}
+</style>
+<script>/*COLROWS_V1: ★(2026-12-29) 열별 칸 수 줄이기 — 열 메뉴 「↕ 이 열 칸 수 [−] N [+]」
+   · 이 열만 칸 수를 줄여(4→3→2→1) 남은 칸을 크게 표시. 다른 열·파트 행 설정은 그대로
+   · 위쪽 칸을 숨기고 아래쪽 칸을 남김 → 남은 칸의 「아래에서 ○번째 칸」 번호가 그대로라
+     키불출앱·알림톡·약도·출고서류앱의 위치 문구가 실제 보이는 칸과 그대로 맞음(다른 앱 수정 없음)
+   · 칸 데이터·칸 번호는 그대로(보이는 모양만) — 숨길 칸에 차량(4자리 번호)이 있으면 줄이기를 막음
+   · 이 기기(localStorage pb_col_rows) + Firebase pb_settings/colRows 동기화 */
+(function(){
+  var KEY='pb_col_rows', applying=false;
+  function get(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}')||{}; }catch(e){ return {}; } }
+  function clean(m){ var c={}; Object.keys(m||{}).forEach(function(k){ var v=parseInt(m[k],10); if(/^p\d+c\d+$/.test(k) && v>=1) c[k]=v; }); return c; }
+  function save(m, push){
+    m=clean(m);
+    try{ if(Object.keys(m).length) localStorage.setItem(KEY, JSON.stringify(m)); else localStorage.removeItem(KEY); }catch(e){}
+    if(push && typeof pushSettings==='function'){ try{ pushSettings({colRows: Object.keys(m).length?m:null}); }catch(e){} }
+    apply();
+  }
+  function np(){ try{ return NUM_PARTS; }catch(e){ return 0; } }
+  function R(p){ try{ return PART_ROW_COUNTS[p-1]||ROWS_PER_PART; }catch(e){ return 0; } }
+  function C(p){ try{ return PART_COL_COUNTS[p-1]||COLS_PER_PART; }catch(e){ return 0; } }
+  function OFF(p){ try{ return PART_OFFSETS[p-1]||0; }catch(e){ return 0; } }
+  function rowsOf(p,c){ var v=parseInt(get()['p'+p+'c'+c],10), r=R(p); return (v>=1 && v<r) ? v : r; }
+  window._pbColRowsOf=rowsOf;
+  function isCar(s){ s=String(s||'').trim(); if(!s) return false; try{ if(typeof extract4==='function') return extract4(s).length>0; }catch(e){} return /\d{4}/.test(s); }
+  /* 화면 격자에서 c번째 열이 몇 번째 칸줄(track)인지 — 열 간격 칸(spacer)은 건너뜀 */
+  function trackOf(g, c){
+    var occ={};
+    Array.prototype.forEach.call(g.children, function(ch){
+      if(ch.classList && ch.classList.contains('col-gap-spacer')){ var s=parseInt(ch.style.gridColumnStart||getComputedStyle(ch).gridColumnStart,10); if(s) occ[s]=1; }
+    });
+    var t=0, n=0; while(n<c && t<500){ t++; if(!occ[t]) n++; }
+    return t;
+  }
+  function unwrap(g){
+    var ws=g.querySelectorAll(':scope > .pb-colrow-wrap'); if(!ws.length) return false;
+    Array.prototype.forEach.call(ws, function(w){ while(w.firstChild){ var s=w.firstChild; s.classList && s.classList.remove('pb-colrow-hide'); g.insertBefore(s, w); } w.remove(); });
+    /* 칸 순서(행 우선) 복구 */
+    var sl=Array.prototype.filter.call(g.children, function(ch){ return /^slot_\d+$/.test(ch.id||''); });
+    sl.sort(function(a,b){ return parseInt(a.id.slice(5),10)-parseInt(b.id.slice(5),10); });
+    var ok=true; for(var i=0;i<sl.length-1;i++){ if(sl[i].nextElementSibling!==sl[i+1]){ ok=false; break; } }
+    if(!ok) sl.forEach(function(s){ g.appendChild(s); });
+    return true;
+  }
+  function apply(){
+    if(applying) return; applying=true;
+    try{
+      var m=get();
+      for(var p=1;p<=np();p++){
+        var g=document.getElementById('parkingGrid'+p); if(!g) continue;
+        unwrap(g);
+        var r=R(p), cols=C(p), off=OFF(p);
+        for(var c=1;c<=cols;c++){
+          var n=rowsOf(p,c); if(n>=r) continue;
+          var els=[]; for(var rr=0;rr<r;rr++){ var el=document.getElementById('slot_'+(off+rr*cols+(c-1))); if(!el || el.parentNode!==g){ els=null; break; } els.push(el); }
+          if(!els) continue;
+          var t=trackOf(g, c);
+          var w=document.createElement('div'); w.className='pb-colrow-wrap'; w.setAttribute('data-colrows', p+'_'+c);
+          w.style.gridColumn=t+' / span 1'; w.style.gridRow='1 / span '+r;
+          try{ var rg=getComputedStyle(g).rowGap; if(rg && rg!=='normal') w.style.gap=rg; }catch(e){}
+          g.insertBefore(w, els[0]);
+          els.forEach(function(el, i){ if(i < r-n) el.classList.add('pb-colrow-hide'); else el.classList.remove('pb-colrow-hide'); w.appendChild(el); });
+        }
+      }
+    }catch(e){ console.warn('[열 칸 수]', e); }
+    applying=false;
+  }
+  window._pbColRowsApply=apply;
+  /* 다시 그려졌는데 묶음이 풀렸으면 다시 적용 */
+  function healthy(){
+    var m=get(), ks=Object.keys(m); if(!ks.length){ return !document.querySelector('.pb-colrow-wrap'); }
+    for(var i=0;i<ks.length;i++){ var mm=/^p(\d+)c(\d+)$/.exec(ks[i]); if(!mm) continue; var p=+mm[1], c=+mm[2]; if(p>np() || c>C(p) || rowsOf(p,c)>=R(p)) continue;
+      var w=document.querySelector('.pb-colrow-wrap[data-colrows="'+p+'_'+c+'"]'); if(!w || w.children.length!==R(p)) return false;
+      var hid=w.querySelectorAll('.pb-colrow-hide').length; if(hid!==R(p)-rowsOf(p,c)) return false; }
+    return true;
+  }
+  setInterval(function(){ try{ if(!applying && !healthy()) apply(); }catch(e){} }, 800);
+  function wrapFn(name){ try{ var o=window[name]; if(typeof o!=='function' || o.__cr) return; var w=function(){ var r=o.apply(this, arguments); try{ setTimeout(apply, 0); }catch(e){} return r; }; w.__cr=1; for(var k in o){ try{ w[k]=o[k]; }catch(e){} } window[name]=w; }catch(e){} }
+  /* 칸 수 바꾸기 */
+  function setRows(p, c, n){
+    var r=R(p); n=Math.max(1, Math.min(r, parseInt(n,10)||r));
+    var cur=rowsOf(p,c);
+    if(n<cur){
+      var cols=C(p), off=OFF(p), bad=[];
+      for(var rr=0; rr<r-n; rr++){ var gi=off+rr*cols+(c-1), d=(getSlots()||{})[gi]||{}; if(!d.disabled && isCar(d.car)) bad.push((gi+1)+'번 칸('+String(d.car).trim()+')'); }
+      if(bad.length){ alert('⚠️ 칸 수를 줄이면 위쪽 칸이 숨겨집니다.\n숨겨질 칸에 차량이 있어 줄일 수 없습니다.\n\n먼저 비워 주세요: '+bad.join(', ')); return false; }
+    }
+    var m=get(); if(n>=r) delete m['p'+p+'c'+c]; else m['p'+p+'c'+c]=n;
+    save(m, true);
+    return true;
+  }
+  window._pbColRowsSet=setRows;
+  /* 열 메뉴에 「↕ 이 열 칸 수」 추가 */
+  function wrapMenu(){
+    var o=window._showColShiftMenu; if(typeof o!=='function' || o.__cr) return false;
+    var w=function(part, col, anchorEl){
+      var res=o.apply(this, arguments);
+      try{
+        var menu=document.getElementById('colShiftMenu'); if(!menu || document.getElementById('_colRowsBox')) return res;
+        var r=R(part);
+        var box=document.createElement('div'); box.id='_colRowsBox';
+        box.innerHTML='<div class="hd"><span>↕️ 이 열 칸 수</span><span style="color:#94A3B8;font-size:11px;font-weight:700;">파트 행 '+r+'</span></div>'
+          +'<div class="row"><button type="button" data-d="-1">−</button><div class="v"></div><button type="button" data-d="1">＋</button></div>'
+          +'<div class="hint">줄이면 위쪽 칸부터 숨기고 남은 칸을 크게 표시합니다. 칸 번호·위치 문구는 그대로입니다.</div>';
+        var cancel=document.getElementById('_colCancelBtn'), anchorRow=cancel?cancel.parentNode:null;
+        if(anchorRow && anchorRow.parentNode===menu) menu.insertBefore(box, anchorRow); else menu.appendChild(box);
+        function ui(){ var n=rowsOf(part,col); box.querySelector('.v').textContent=n+'칸'+(n<r?' (줄임)':''); box.querySelector('[data-d="-1"]').disabled=(n<=1); box.querySelector('[data-d="1"]').disabled=(n>=r); }
+        ui();
+        box.addEventListener('click', function(e){ var b=e.target.closest('button[data-d]'); if(!b || b.disabled) return; e.stopPropagation(); setRows(part, col, rowsOf(part,col)+parseInt(b.getAttribute('data-d'),10)); ui(); });
+        /* 메뉴가 화면 밖으로 나가지 않게 위치 다시 맞춤 */
+        try{ var mr=menu.getBoundingClientRect(); if(mr.bottom>window.innerHeight-6){ menu.style.top=Math.max(6, window.innerHeight-mr.height-6)+'px'; } }catch(e){}
+      }catch(e){}
+      return res;
+    };
+    w.__cr=1; window._showColShiftMenu=w; return true;
+  }
+  /* 다른 기기에서 바꾼 값 받기 */
+  function wrapRemote(){
+    var o=window.applyRemoteSettings; if(typeof o!=='function' || o.__crr) return false;
+    var w=function(data){ var r=o.apply(this, arguments); try{ if(data && typeof data==='object' && ('numParts' in data || 'colRows' in data)){ var nm=clean(data.colRows||{}); try{ if(Object.keys(nm).length) localStorage.setItem(KEY, JSON.stringify(nm)); else localStorage.removeItem(KEY); }catch(e){} setTimeout(apply, 0); } }catch(e){} return r; };
+    for(var k in o){ try{ w[k]=o[k]; }catch(e){} }
+    w.__crr=1; w.__pn=o.__pn; window.applyRemoteSettings=w; return true;
+  }
+  /* 열 밀기·당기기 / 파트 삭제 때 번호 맞춤 */
+  function wrapShift(name, fn){
+    try{ var o=window[name]; if(typeof o!=='function' || o.__crs) return; var w=function(part, col){ var before=C(part); var r=o.apply(this, arguments); try{ var after=C(part); if(after!==before){ var m=get(), n={}; Object.keys(m).forEach(function(k){ var mm=/^p(\d+)c(\d+)$/.exec(k); if(!mm) return; var p=+mm[1], c=+mm[2]; if(p!==part){ n[k]=m[k]; return; } var nc=fn(c, col); if(nc) n['p'+p+'c'+nc]=m[k]; }); save(n, true); } }catch(e){} return r; }; w.__crs=1; window[name]=w; (window._pbColRowsFns=window._pbColRowsFns||{})[name]=w; }catch(e){}
+  }
+  function wrapPartDel(name, getDels){
+    try{ var o=window[name]; if(typeof o!=='function' || o.__crp) return;
+      var w=function(){ var before=np(), dels=[]; try{ dels=(getDels.apply(null, arguments)||[]).map(function(x){ return parseInt(x,10); }); }catch(e){}
+        var r=o.apply(this, arguments);
+        try{ var after=np(); if(after<before && dels.length===before-after){ var keep=[]; for(var p=1;p<=before;p++) if(dels.indexOf(p)<0) keep.push(p); var m=get(), n={};
+          Object.keys(m).forEach(function(k){ var mm=/^p(\d+)c(\d+)$/.exec(k); if(!mm) return; var ni=keep.indexOf(+mm[1]); if(ni>=0) n['p'+(ni+1)+'c'+mm[2]]=m[k]; }); save(n, true); } }catch(e){}
+        return r; };
+      for(var k in o){ try{ w[k]=o[k]; }catch(e){} }
+      w.__crp=1; w.__pn=o.__pn; window[name]=w; }catch(e){}
+  }
+  function hookAll(){
+    var a=wrapMenu(), b=wrapRemote();
+    ['buildGrid','buildGridSoft','_rebuildGridDOM'].forEach(wrapFn);
+    wrapShift('_colPush', function(c, col){ return c>=col ? c+1 : c; });
+    wrapShift('_colPull', function(c, col){ if(c===col-1) return 0; return c>=col ? c-1 : c; });
+    wrapPartDel('_doPartsDeleteCommit', function(d){ return Array.isArray(d)?d.slice():[]; });
+    wrapPartDel('_doPartDeleteAny', function(t){ return [t]; });
+    wrapPartDel('_doPartDelete', function(t){ return [t]; });
+    return a && b;
+  }
+  if(!hookAll()){ var hn=0, hv=setInterval(function(){ if(hookAll() || ++hn>40) clearInterval(hv); }, 250); }
+  window.addEventListener('load', function(){ setTimeout(apply, 300); });
+  setTimeout(apply, 500);
 })();
 </script>
 </body>
