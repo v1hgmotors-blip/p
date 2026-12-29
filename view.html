@@ -1573,6 +1573,9 @@ window._docChoose = _docChoose;
   };
 
   function applyPromo(info){
+    /*VTEAM_V1: ★(2026-12-29) 제휴점 명단 — ①현재 설정(promoDetail)을 받았으면 링크에 담긴 옛 명단보다 우선 ②정효성 다음에 박윤철 자동 추가(다른 앱과 같게) */
+    try{ if(window._kdLivePromo) info=window._kdLivePromo; }catch(_e){}
+    try{ if(info){ var _s=String(info), _t=_s.replace(/\s+$/,''); if(_s.indexOf('4015-8935')<0){ if(/010-4456-7603\s*정효성$/.test(_t)) info=_t+'\n🔴 팀 장 :010-4015-8935 박윤철'; else if(/정효성\s*010-4456-7603$/.test(_t)) info=_t+' 👤담당: 박윤철 010-4015-8935'; } } }catch(_e){}
     if(!info) return;
     try{
       var box = document.getElementById('promoLines');
@@ -1613,7 +1616,7 @@ window._docChoose = _docChoose;
       var box = document.getElementById('promoBox');
       /* ★(2026-12-28) 링크에 담긴 제휴점 목록이 옛것일 수 있어 현재 설정(promoDetail)을 우선 — QR·알림톡 약도 모두 같은 명단 */ /*VUNIFY_V1*/
       var pd = st && (st.promoDetail || st.promoText);
-      if(pd) applyPromo(String(pd));
+      if(pd){ window._kdLivePromo=String(pd); applyPromo(String(pd)); }   /*VTEAM_V1*/
     }catch(e){}
   };
 
@@ -2320,7 +2323,7 @@ window._docChoose = _docChoose;
   }, 12000);
 })();
 </script><!-- ★ 버전 표시 (하단 좌측) — 캐시 옛 버전 실행 여부 확인용 -->
-<div style="position:fixed;left:6px;bottom:6px;z-index:99990;color:#94A3B8;font-size:9px;font-weight:600;padding:2px 7px;pointer-events:none;font-family:inherit;opacity:.3;">앱 버전 2026-12-28b<!--APPVER_V1--></div>
+<div style="position:fixed;left:6px;bottom:6px;z-index:99990;color:#94A3B8;font-size:9px;font-weight:600;padding:2px 7px;pointer-events:none;font-family:inherit;opacity:.3;">앱 버전 2026-12-29h<!--APPVER_V1--></div>
 <style id="kdPressCss">
 /* ★ (2026-10-12) 탭 눌림 표시 + 탭 지연 제거
    · 누르는 순간 그 버튼(가장 안쪽의 누를 수 있는 요소 하나)만 살짝 어둡게, 작은 버튼은 살짝 작게
