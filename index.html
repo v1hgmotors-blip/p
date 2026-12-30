@@ -19602,7 +19602,7 @@ function doBackup2Import(input){
            !k.startsWith('pb_snapshot_') &&
            k!=='pb_backup_am' && k!=='pb_backup_pm' &&
            k!==LS_LAST_AUTO_BACKUP_DATE &&
-           k!==LS_URL) localStorage.removeItem(k); /* ★ FIX: 현재 접속 URL은 지우지 않음 */
+           k!==LS_URL && k!==LS_CODE) localStorage.removeItem(k); /* ★ FIX: 현재 접속 URL은 지우지 않음 · CODECHK_V1: 상사코드도 유지 */
       }
 
       /* ★ STEP 2: 복원 파일의 pb_ 데이터를 localStorage에 저장 */
@@ -19613,7 +19613,7 @@ function doBackup2Import(input){
            k!=='pb_backup_am' && k!=='pb_backup_pm' &&
            k!==LS_LAST_AUTO_BACKUP_DATE &&
            k!==LS_PART_VIEW &&           /* ★ Fix BUG6c: 격자/1열은 기기별 독립 — JSON복원 시 덮어쓰기 금지 */
-           k!==LS_URL){ /* ★ FIX(이관 안전): 백업 파일 속 예전 URL로 되돌아가는 사고 방지.
+           k!==LS_URL && k!==LS_CODE){ /* CODECHK_V1: 파일 속 상사코드로 바뀌지 않게 · ★ FIX(이관 안전): 백업 파일 속 예전 URL로 되돌아가는 사고 방지.
                             지금 화면에 입력된(연결 대상) URL을 그대로 유지한다. */
           localStorage.setItem(k,data[k]); count++;
         }
@@ -32785,9 +32785,9 @@ window._pmbOwnerChips=function(){
   });
 };
 </script>
-<div id="kdAppVer" style="position:fixed;right:8px;bottom:6px;z-index:99989;color:#94A3B8;font-size:10px;font-weight:600;letter-spacing:.2px;pointer-events:none;opacity:.3;font-family:inherit;">앱 버전 2026-12-29o</div>
+<div id="kdAppVer" style="position:fixed;right:8px;bottom:6px;z-index:99989;color:#94A3B8;font-size:10px;font-weight:600;letter-spacing:.2px;pointer-events:none;opacity:.3;font-family:inherit;">앱 버전 2026-12-30d</div>
 <script>/*APPVER_V1*/ /* ★(2026-12-28) 앱 버전 표시 — 수정할 때마다 아래 날짜+글자를 올림 (새 파일이 올라갔는지 확인용) */
-window.KD_APP_VERSION='2026-12-29o';   /*APPVER_STR*/
+window.KD_APP_VERSION='2026-12-30d';   /*APPVER_STR*/
 /*APPVER_V2: 최대한 투명하게 + 아래 메뉴바(키불출앱)와 겹치지 않게 메뉴바 바로 위에 표시*/
 (function(){ function pos(){ try{ var v=document.getElementById('kdAppVer'), n=document.getElementById('bottomNav')||document.querySelector('.bottom-nav'); if(!v) return;
   var h=0; if(n){ var r=n.getBoundingClientRect(); if(r.height>0 && getComputedStyle(n).display!=='none' && r.top<window.innerHeight) h=Math.max(0, window.innerHeight-r.top); }
@@ -33206,6 +33206,98 @@ window.KD_APP_VERSION='2026-12-29o';   /*APPVER_STR*/
   if(!hookAll()){ var hn=0, hv=setInterval(function(){ if(hookAll() || ++hn>40) clearInterval(hv); }, 250); }
   window.addEventListener('load', function(){ setTimeout(apply, 300); });
   setTimeout(apply, 500);
+})();
+</script>
+<script>/*CODECHK_V1: ★(2026-12-30) 「파일로 복원」 상사코드 확인
+   · 백업 파일의 상사코드(pb_code)와 지금 현황판의 상사코드가 다르면 복원을 막음
+   · 파일에 상사코드가 없으면(예전 파일 등) 지금 상사코드를 직접 입력해야 복원 진행
+   · 복원해도 이 기기의 상사코드·URL은 바뀌지 않음 */
+(function(){
+  function curCode(){ try{ return String(localStorage.getItem(LS_CODE)||(_PB_DEFAULTS&&_PB_DEFAULTS.code)||'').trim(); }catch(e){ return ''; } }
+  function norm(s){ return String(s||'').trim().toLowerCase(); }
+  function ov(html, onOk){
+    var o=document.getElementById('kdCodeChkOv'); if(o) o.remove();
+    o=document.createElement('div'); o.id='kdCodeChkOv';
+    o.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;';
+    o.innerHTML='<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;padding:20px;font-family:inherit;box-shadow:0 10px 40px rgba(0,0,0,.3);">'+html+'</div>';
+    document.body.appendChild(o);
+    var c=o.querySelector('[data-x]'); if(c) c.onclick=function(){ o.remove(); };
+    var k=o.querySelector('[data-ok]'); if(k) k.onclick=function(){ if(onOk(o)!==false) o.remove(); };
+    var inp=o.querySelector('input'); if(inp){ setTimeout(function(){ try{ inp.focus(); }catch(e){} },50); inp.onkeydown=function(e){ if(e.key==='Enter' && k) k.click(); }; }
+    return o;
+  }
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function hook(){
+    var orig=window.doBackup2Import; if(typeof orig!=='function' || orig.__cc) return false;
+    var w=function(input){
+      var self=this, file=input && input.files && input.files[0]; if(!file) return;
+      var rd=new FileReader();
+      rd.onload=function(e){
+        var data=null; try{ data=JSON.parse(e.target.result); }catch(er){}
+        if(!data || typeof data!=='object' || !data._app){ return orig.call(self, input); }   /* 원래 오류 안내 그대로 */
+        var cur=curCode(), fc=String(data.pb_code||data._code||'').trim();
+        if(fc && cur && norm(fc)!==norm(cur)){
+          try{ input.value=''; }catch(er){}
+          ov('<div style="font-size:40px;text-align:center;">⛔</div><div style="font-size:17px;font-weight:900;text-align:center;color:#B91C1C;margin:6px 0 10px;">다른 상사코드의 백업 파일입니다</div>'
+            +'<div style="font-size:14px;line-height:1.7;color:#334155;background:#F8FAFC;border-radius:10px;padding:10px 12px;">📁 파일 상사코드: <b>'+esc(fc)+'</b><br>📍 지금 현황판: <b>'+esc(cur)+'</b></div>'
+            +'<div style="font-size:13px;color:#64748B;margin-top:10px;line-height:1.6;">다른 업체(또는 테스트) 데이터로 바뀌는 사고를 막기 위해 복원하지 않았습니다. 상사코드가 같은 현황판에서 복원해 주세요.</div>'
+            +'<button type="button" data-x style="margin-top:14px;width:100%;padding:12px;border:none;border-radius:10px;background:#1E293B;color:#fff;font-size:15px;font-weight:900;cursor:pointer;">확인</button>');
+          return;
+        }
+        if(!fc){
+          ov('<div style="font-size:40px;text-align:center;">🔐</div><div style="font-size:17px;font-weight:900;text-align:center;color:#92400E;margin:6px 0 10px;">상사코드 확인</div>'
+            +'<div style="font-size:13.5px;line-height:1.7;color:#334155;">이 백업 파일에는 상사코드가 없습니다.<br>복원하면 <b>지금 현황판('+esc(cur||'?')+')</b>의 주차 데이터가 모두 바뀝니다.<br>계속하려면 지금 현황판의 상사코드를 입력하세요.</div>'
+            +'<input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="상사코드 입력" style="margin-top:10px;width:100%;box-sizing:border-box;padding:12px;border:2px solid #CBD5E1;border-radius:10px;font-size:16px;font-family:inherit;">'
+            +'<div data-err style="min-height:18px;font-size:12px;color:#DC2626;margin-top:4px;"></div>'
+            +'<div style="display:flex;gap:8px;margin-top:6px;"><button type="button" data-x style="flex:1;padding:12px;border:none;border-radius:10px;background:#E2E8F0;color:#334155;font-size:15px;font-weight:900;cursor:pointer;">취소</button>'
+            +'<button type="button" data-ok style="flex:1;padding:12px;border:none;border-radius:10px;background:#DC2626;color:#fff;font-size:15px;font-weight:900;cursor:pointer;">복원하기</button></div>',
+            function(o){ var v=o.querySelector('input').value; if(!cur || norm(v)!==norm(cur)){ o.querySelector('[data-err]').textContent='상사코드가 맞지 않습니다.'; return false; } orig.call(self, input); return true; });
+          var x=document.querySelector('#kdCodeChkOv [data-x]'); if(x) x.addEventListener('click', function(){ try{ input.value=''; }catch(er){} });
+          return;
+        }
+        orig.call(self, input);
+      };
+      rd.onerror=function(){ orig.call(self, input); };
+      rd.readAsText(file);
+    };
+    w.__cc=1; window.doBackup2Import=w; return true;
+  }
+  if(!hook()){ var n=0, iv=setInterval(function(){ if(hook() || ++n>40) clearInterval(iv); }, 250); }
+})();
+</script>
+<style>/*CARPRE_V1: ★(2026-12-30) 칸 화면 차량번호 앞자리(예: 348가) 표시 옵션 — 보이는 글자만 숨김, 저장값·인식 로직은 그대로*/
+html.kdcp-hide .slot-car .car-d2.car-pre, html.kdcp-hide .slot-car .car-d2.car-post{display:none !important;}
+@media (max-width:768px){ html.kdcp-mobile .slot-car .car-d2.car-pre, html.kdcp-mobile .slot-car .car-d2.car-post{display:none !important;} }
+#kdCarPreBox{margin:8px 0;padding:8px 10px;border:1.5px solid #E2E8F0;border-radius:12px;background:#fff;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+#kdCarPreBox .t{font-size:12px;font-weight:900;color:#1E293B;white-space:nowrap;}
+#kdCarPreBox .seg{display:flex;gap:4px;flex-wrap:wrap;}
+#kdCarPreBox .seg button{border:1.5px solid #CBD5E1;background:#F8FAFC;color:#334155;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;}
+#kdCarPreBox .seg button.on{background:#1E3A8A;border-color:#1E3A8A;color:#fff;}
+#kdCarPreBox .d{font-size:10.5px;color:#64748B;flex-basis:100%;}
+</style>
+<script>/*CARPRE_V1: 설정 「🔢 차량번호 앞자리 표시」 — 모바일에서만 숨김(기본) / 항상 표시 / 항상 숨김
+   · 기기별 저장(localStorage kd_car_pre_mode — pb_ 백업·복원에 섞이지 않음)
+   · 칸(슬롯)에 보이는 앞자리 글자만 숨김. 저장된 차량번호·입력 팝업·검색·중복검사·키불출·알림톡·약도는 그대로 */
+(function(){
+  var KEY='kd_car_pre_mode', MODES=[['mobile','모바일에서만 숨김'],['show','항상 표시'],['hide','항상 숨김']];
+  function mode(){ try{ var v=localStorage.getItem(KEY); return (v==='show'||v==='hide')?v:'mobile'; }catch(e){ return 'mobile'; } }
+  function apply(){ var r=document.documentElement, m=mode(); r.classList.toggle('kdcp-mobile', m==='mobile'); r.classList.toggle('kdcp-hide', m==='hide'); ui(); }
+  function ui(){
+    var b=document.getElementById('kdCarPreBox');
+    if(!b){
+      var anc=document.getElementById('kdPwaNameBox'); if(!anc){ var vm=document.getElementById('viewBaseMsg'); anc=vm && vm.closest('.s-row'); } if(!anc){ var fu=document.getElementById('fbUrl')||document.getElementById('fbUrlInput'); anc=fu && fu.closest('.s-row'); } if(!anc || !anc.parentNode) return;
+      if(anc.parentNode.classList && anc.parentNode.classList.contains('kd-pc-pair')) anc=anc.parentNode;
+      b=document.createElement('div'); b.id='kdCarPreBox';
+      b.innerHTML='<span class="t">🔢 차량번호 앞자리 표시</span><span class="seg">'+MODES.map(function(m){ return '<button type="button" data-m="'+m[0]+'">'+m[1]+'</button>'; }).join('')+'</span>'
+        +'<span class="d">칸에 작게 보이는 앞자리(예: 348가)만 숨깁니다. 저장된 번호·검색·키불출 인식은 그대로 · 이 기기에만 적용</span>';
+      anc.parentNode.insertBefore(b, anc.nextSibling);
+      b.addEventListener('click', function(e){ var t=e.target.closest('button[data-m]'); if(!t) return; e.stopPropagation(); try{ localStorage.setItem(KEY, t.getAttribute('data-m')); }catch(er){} apply(); });
+    }
+    var m=mode(); Array.prototype.forEach.call(b.querySelectorAll('button[data-m]'), function(x){ x.classList.toggle('on', x.getAttribute('data-m')===m); });
+  }
+  apply();
+  var n=0, iv=setInterval(function(){ ui(); if(document.getElementById('kdCarPreBox') || ++n>120) clearInterval(iv); }, 500);
+  window.addEventListener('storage', function(e){ if(e.key===KEY) apply(); });
 })();
 </script>
 </body>
